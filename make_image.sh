@@ -29,11 +29,20 @@
 set -euo pipefail
 
 # ============================================================================
+# AUTOMATISCHER MODUS (für CI/CD und Tests)
+# ============================================================================
+# Setze MCI_AUTO_BUILD=1 um interaktive Prompts zu überspringen:
+#   MCI_AUTO_BUILD=1 DISK=/dev/loop0 sudo -E ./make_image.sh
+# ============================================================================
+MCI_AUTO_BUILD="${MCI_AUTO_BUILD:-0}"
+
+# ============================================================================
 # KONFIGURATION - Passe diese Werte für dein Image an
 # ============================================================================
 
 # Zielgerät für das Image (ACHTUNG: Wird komplett überschrieben!)
-DISK=/dev/vdb
+# Kann auch per Umgebungsvariable gesetzt werden: DISK=/dev/loop0
+DISK="${DISK:-/dev/vdb}"
 
 # Benutzername für das Live-System
 USERNAME=live
@@ -58,10 +67,15 @@ SCRIPT_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 # Whiptail ist ein Programm für Text-basierte Dialoge im Terminal.
 # ============================================================================
 
-# Prüfen ob whiptail verfügbar ist
+# Prüfen ob whiptail verfügbar ist und nicht im Auto-Modus
 USE_WHIPTAIL=true
 if ! command -v whiptail &> /dev/null; then
     USE_WHIPTAIL=false
+fi
+# Im automatischen Modus keine Whiptail-Dialoge verwenden
+if [ "$MCI_AUTO_BUILD" = "1" ]; then
+    USE_WHIPTAIL=false
+    echo ">>> Automatischer Build-Modus aktiviert (MCI_AUTO_BUILD=1)"
 fi
 
 # Funktion: Zeigt einen Informations-Dialog mit OK-Button
@@ -83,6 +97,13 @@ function info_dialog() {
 function yesno_dialog() {
     local title="$1"
     local question="$2"
+    # Im Auto-Modus automatisch "Ja" zurückgeben
+    if [ "$MCI_AUTO_BUILD" = "1" ]; then
+        echo "=== $title ==="
+        echo "$question"
+        echo "[AUTO: Ja]"
+        return 0
+    fi
     if [ "$USE_WHIPTAIL" = true ]; then
         if whiptail --title "$title" --yesno "$question" 14 70; then
             return 0  # Ja
@@ -131,8 +152,14 @@ function step_dialog() {
 }
 
 function notify {
-  echo -en "\033[32m$*\033[0m> "
-  read -r
+  echo -en "\033[32m$*\033[0m"
+  # Im Auto-Modus nicht auf Eingabe warten
+  if [ "$MCI_AUTO_BUILD" = "1" ]; then
+    echo ""
+  else
+    echo -n "> "
+    read -r
+  fi
 }
 
 # ============================================================================
@@ -249,9 +276,39 @@ fi
 # remove with systemd 258
 systemd-repart --sector-size=512 --empty=allow --no-pager --definitions=repart.d --dry-run=no ${DISK}
 
-root_device=/dev/disk/by-partuuid/${installer_image_uuid}
-efi_device=/dev/disk/by-partuuid/${efi_uuid}
-kernel_params="rw quiet root=${root_device} rootfstype=btrfs rootflags=subvol=@ splash"
+# ============================================================================
+# LOOP-DEVICE UNTERSTÜTZUNG
+# ============================================================================
+# Loop-Devices haben keine /dev/disk/by-partuuid/ Links.
+# Wir verwenden kpartx um Partition-Mappings zu erstellen.
+# ============================================================================
+if [[ "${DISK}" == /dev/loop* ]]; then
+    echo "Loop-Device erkannt: ${DISK}"
+    echo "Verwende kpartx für Partition-Mappings..."
+
+    # kpartx erstellt /dev/mapper/loopXp1, /dev/mapper/loopXp2
+    kpartx -av "${DISK}"
+    sleep 1  # Kurze Pause für udev
+
+    # Extrahiere den loop-Namen (z.B. "loop0" aus "/dev/loop0")
+    loop_name=$(basename "${DISK}")
+
+    # Setze die Device-Pfade für Loop-Devices
+    efi_device="/dev/mapper/${loop_name}p1"
+    root_device="/dev/mapper/${loop_name}p2"
+
+    # Für das finale System verwenden wir trotzdem PARTUUID
+    # (wird beim Kopieren auf echte Hardware korrekt sein)
+    kernel_params="rw quiet root=PARTUUID=${installer_image_uuid} rootfstype=btrfs rootflags=subvol=@ splash"
+
+    echo "EFI-Device: ${efi_device}"
+    echo "Root-Device: ${root_device}"
+else
+    # Normale Block-Devices verwenden /dev/disk/by-partuuid/
+    root_device=/dev/disk/by-partuuid/${installer_image_uuid}
+    efi_device=/dev/disk/by-partuuid/${efi_uuid}
+    kernel_params="rw quiet root=${root_device} rootfstype=btrfs rootflags=subvol=@ splash"
+fi
 
 if mountpoint -q "/mnt/btrfs1" ; then
     echo top-level subvolume already mounted on /mnt/btrfs1
@@ -303,7 +360,8 @@ KDE Plasma, den Installer und die Lernmaterialien auf.
 Dieser Schritt dauert einige Minuten..."
 
     notify install debian on ${target}
-    debootstrap ${DEBIAN_VERSION} ${target} http://deb.debian.org/debian
+    # Verwende deutschen Mirror für schnelleren und zuverlässigeren Download
+    debootstrap ${DEBIAN_VERSION} ${target} http://ftp.de.debian.org/debian
 fi
 
 if mountpoint -q "${target}/proc" ; then
@@ -337,17 +395,17 @@ cat <<EOF > ${target}/etc/apt/sources.list
 # Debian Testing - Immer aktuell mit neuester Software
 # ============================================================================
 
-# Haupt-Repository
-deb https://deb.debian.org/debian/ testing contrib main non-free non-free-firmware
-# deb-src https://deb.debian.org/debian/ testing contrib main non-free non-free-firmware
+# Haupt-Repository (HTTP für initiales Setup ohne ca-certificates)
+deb http://deb.debian.org/debian/ testing contrib main non-free non-free-firmware
+# deb-src http://deb.debian.org/debian/ testing contrib main non-free non-free-firmware
 
 # Updates
-deb https://deb.debian.org/debian/ testing-updates contrib main non-free non-free-firmware
-# deb-src https://deb.debian.org/debian/ testing-updates contrib main non-free non-free-firmware
+deb http://deb.debian.org/debian/ testing-updates contrib main non-free non-free-firmware
+# deb-src http://deb.debian.org/debian/ testing-updates contrib main non-free non-free-firmware
 
 # Sicherheitsupdates
-deb https://deb.debian.org/debian-security/ testing-security contrib main non-free non-free-firmware
-# deb-src https://deb.debian.org/debian-security/ testing-security contrib main non-free non-free-firmware
+deb http://deb.debian.org/debian-security/ testing-security contrib main non-free non-free-firmware
+# deb-src http://deb.debian.org/debian-security/ testing-security contrib main non-free non-free-firmware
 EOF
 
 # Alte .sources Dateien entfernen falls vorhanden
@@ -363,6 +421,7 @@ echo "locales locales/locales_to_be_generated multiselect     en_US.UTF-8 UTF-8"
 notify install required packages on ${target}
 cat <<EOF > ${target}/tmp/packages.txt
 btrfsmaintenance
+ca-certificates
 locales
 adduser
 passwd
@@ -454,7 +513,10 @@ chroot ${target}/ bash /tmp/run2.sh
 # Von hier aus kann der Nutzer den Browser-basierten Installer starten.
 # ============================================================================
 notify "Installiere KDE Plasma 6 Desktop für das Installer-Image..."
-chroot ${target}/ apt install -y task-kde-desktop plasma-workspace-wayland kde-l10n-de
+# Hinweis: plasma-workspace-wayland und kde-l10n-de wurden in Debian Testing entfernt
+# Wayland-Support ist jetzt in plasma-workspace integriert
+# Deutsche Übersetzungen kommen mit task-german-kde-desktop
+chroot ${target}/ apt install -y task-kde-desktop task-german-kde-desktop
 
 if mountpoint -q "${target}/var/cache/apt/archives" ; then
     notify unmounting apt cache directory from target
