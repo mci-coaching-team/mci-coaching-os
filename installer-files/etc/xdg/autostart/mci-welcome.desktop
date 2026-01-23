@@ -1,0 +1,13 @@
+[Desktop Entry]
+Name=MCI Willkommens-Assistent
+Name[de]=MCI Willkommens-Assistent
+Comment=Einführung in MCI Coaching OS beim ersten Start
+Comment[de]=Einführung in MCI Coaching OS beim ersten Start
+Exec=/usr/bin/python3 /usr/share/mci-coaching-os/welcome-wizard.py
+Icon=help-info
+Type=Application
+X-GNOME-Autostart-enabled=true
+X-KDE-autostart-after=panel
+OnlyShowIn=KDE;GNOME;XFCE;
+StartupNotify=true
+Terminal=false

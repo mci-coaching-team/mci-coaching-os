@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<!--
+=============================================================================
+MCI Coaching OS - Webentwicklung Lerneinheit
+JavaScript Projekt: Interaktive To-Do Liste
+=============================================================================
+
+Ein vollständiges Mini-Projekt, das HTML, CSS und JavaScript kombiniert.
+Lerne dabei: DOM-Manipulation, Event-Handling, LocalStorage
+=============================================================================
+-->
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>To-Do Liste - JavaScript Projekt</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+
+        header {
+            background: #667eea;
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        header h1 {
+            margin-bottom: 10px;
+        }
+
+        header p {
+            opacity: 0.9;
+            font-size: 14px;
+        }
+
+        .input-bereich {
+            padding: 20px;
+            background: #f8f9fa;
+            display: flex;
+            gap: 10px;
+        }
+
+        #neue-aufgabe {
+            flex: 1;
+            padding: 12px 15px;
+            font-size: 16px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            transition: border-color 0.3s;
+        }
+
+        #neue-aufgabe:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        #hinzufuegen-btn {
+            padding: 12px 25px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        #hinzufuegen-btn:hover {
+            background: #5a67d8;
+        }
+
+        .filter-bereich {
+            padding: 15px 20px;
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .filter-btn {
+            padding: 8px 16px;
+            border: none;
+            background: #eee;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .filter-btn:hover {
+            background: #ddd;
+        }
+
+        .filter-btn.aktiv {
+            background: #667eea;
+            color: white;
+        }
+
+        #aufgaben-liste {
+            list-style: none;
+            padding: 0;
+        }
+
+        .aufgabe {
+            display: flex;
+            align-items: center;
+            padding: 15px 20px;
+            border-bottom: 1px solid #eee;
+            transition: background 0.3s;
+        }
+
+        .aufgabe:hover {
+            background: #f8f9fa;
+        }
+
+        .aufgabe.erledigt {
+            background: #e8f5e9;
+        }
+
+        .aufgabe.erledigt .aufgabe-text {
+            text-decoration: line-through;
+            color: #888;
+        }
+
+        .checkbox {
+            width: 24px;
+            height: 24px;
+            border: 2px solid #667eea;
+            border-radius: 50%;
+            margin-right: 15px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+        }
+
+        .checkbox:hover {
+            background: #f0f0ff;
+        }
+
+        .aufgabe.erledigt .checkbox {
+            background: #667eea;
+            color: white;
+        }
+
+        .aufgabe-text {
+            flex: 1;
+            font-size: 16px;
+        }
+
+        .loeschen-btn {
+            width: 30px;
+            height: 30px;
+            border: none;
+            background: transparent;
+            color: #e53935;
+            cursor: pointer;
+            font-size: 20px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .aufgabe:hover .loeschen-btn {
+            opacity: 1;
+        }
+
+        .loeschen-btn:hover {
+            transform: scale(1.2);
+        }
+
+        .statistik {
+            padding: 20px;
+            background: #f8f9fa;
+            display: flex;
+            justify-content: space-between;
+            color: #666;
+            font-size: 14px;
+        }
+
+        .leer-nachricht {
+            text-align: center;
+            padding: 40px;
+            color: #888;
+        }
+
+        .leer-nachricht span {
+            font-size: 48px;
+            display: block;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Meine To-Do Liste</h1>
+            <p>Organisiere deine Aufgaben mit JavaScript!</p>
+        </header>
+
+        <div class="input-bereich">
+            <input type="text" id="neue-aufgabe" placeholder="Neue Aufgabe eingeben...">
+            <button id="hinzufuegen-btn">+</button>
+        </div>
+
+        <div class="filter-bereich">
+            <button class="filter-btn aktiv" data-filter="alle">Alle</button>
+            <button class="filter-btn" data-filter="offen">Offen</button>
+            <button class="filter-btn" data-filter="erledigt">Erledigt</button>
+        </div>
+
+        <ul id="aufgaben-liste">
+            <!-- Aufgaben werden hier per JavaScript eingefügt -->
+        </ul>
+
+        <div class="statistik">
+            <span id="statistik-text">0 Aufgaben</span>
+            <button id="alle-loeschen" style="border:none; background:none; color:#e53935; cursor:pointer;">
+                Erledigte löschen
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // =================================================================
+        // DATEN
+        // =================================================================
+
+        // Aufgaben aus LocalStorage laden oder leeres Array
+        let aufgaben = JSON.parse(localStorage.getItem('mci-todos')) || [];
+        let aktuellerFilter = 'alle';
+
+        // =================================================================
+        // DOM ELEMENTE
+        // =================================================================
+
+        const eingabefeld = document.getElementById('neue-aufgabe');
+        const hinzufuegenBtn = document.getElementById('hinzufuegen-btn');
+        const aufgabenListe = document.getElementById('aufgaben-liste');
+        const filterButtons = document.querySelectorAll('.filter-btn');
+        const statistikText = document.getElementById('statistik-text');
+        const alleLoeschenBtn = document.getElementById('alle-loeschen');
+
+        // =================================================================
+        // FUNKTIONEN
+        // =================================================================
+
+        // Aufgabe hinzufügen
+        function aufgabeHinzufuegen() {
+            const text = eingabefeld.value.trim();
+
+            if (text === '') {
+                eingabefeld.style.borderColor = '#e53935';
+                setTimeout(() => eingabefeld.style.borderColor = '#ddd', 1000);
+                return;
+            }
+
+            // Neue Aufgabe als Objekt
+            const neueAufgabe = {
+                id: Date.now(),  // Eindeutige ID
+                text: text,
+                erledigt: false,
+                erstelltAm: new Date().toLocaleDateString('de-DE')
+            };
+
+            aufgaben.push(neueAufgabe);
+            speichern();
+            anzeigen();
+
+            // Eingabefeld leeren
+            eingabefeld.value = '';
+            eingabefeld.focus();
+
+            console.log('Aufgabe hinzugefügt:', neueAufgabe);
+        }
+
+        // Aufgaben anzeigen
+        function anzeigen() {
+            // Filter anwenden
+            let gefilterteAufgaben = aufgaben;
+
+            if (aktuellerFilter === 'offen') {
+                gefilterteAufgaben = aufgaben.filter(a => !a.erledigt);
+            } else if (aktuellerFilter === 'erledigt') {
+                gefilterteAufgaben = aufgaben.filter(a => a.erledigt);
+            }
+
+            // Liste leeren
+            aufgabenListe.innerHTML = '';
+
+            // Leere Nachricht zeigen
+            if (gefilterteAufgaben.length === 0) {
+                aufgabenListe.innerHTML = `
+                    <li class="leer-nachricht">
+                        <span>📝</span>
+                        ${aktuellerFilter === 'alle' ?
+                            'Keine Aufgaben. Füge eine hinzu!' :
+                            'Keine Aufgaben in dieser Kategorie.'}
+                    </li>
+                `;
+            } else {
+                // Aufgaben als HTML einfügen
+                gefilterteAufgaben.forEach(aufgabe => {
+                    const li = document.createElement('li');
+                    li.className = 'aufgabe' + (aufgabe.erledigt ? ' erledigt' : '');
+                    li.innerHTML = `
+                        <div class="checkbox" onclick="toggleErledigt(${aufgabe.id})">
+                            ${aufgabe.erledigt ? '✓' : ''}
+                        </div>
+                        <span class="aufgabe-text">${aufgabe.text}</span>
+                        <button class="loeschen-btn" onclick="loeschen(${aufgabe.id})">×</button>
+                    `;
+                    aufgabenListe.appendChild(li);
+                });
+            }
+
+            // Statistik aktualisieren
+            const offene = aufgaben.filter(a => !a.erledigt).length;
+            const erledigte = aufgaben.filter(a => a.erledigt).length;
+            statistikText.textContent =
+                `${aufgaben.length} Aufgaben (${offene} offen, ${erledigte} erledigt)`;
+        }
+
+        // Aufgabe als erledigt markieren/entmarkieren
+        function toggleErledigt(id) {
+            const aufgabe = aufgaben.find(a => a.id === id);
+            if (aufgabe) {
+                aufgabe.erledigt = !aufgabe.erledigt;
+                speichern();
+                anzeigen();
+            }
+        }
+
+        // Aufgabe löschen
+        function loeschen(id) {
+            aufgaben = aufgaben.filter(a => a.id !== id);
+            speichern();
+            anzeigen();
+        }
+
+        // Alle erledigten löschen
+        function alleErloschenenLoeschen() {
+            const anzahl = aufgaben.filter(a => a.erledigt).length;
+            if (anzahl === 0) return;
+
+            if (confirm(`${anzahl} erledigte Aufgabe(n) löschen?`)) {
+                aufgaben = aufgaben.filter(a => !a.erledigt);
+                speichern();
+                anzeigen();
+            }
+        }
+
+        // Filter setzen
+        function setzeFilter(filter) {
+            aktuellerFilter = filter;
+
+            // Button-Styling aktualisieren
+            filterButtons.forEach(btn => {
+                btn.classList.toggle('aktiv', btn.dataset.filter === filter);
+            });
+
+            anzeigen();
+        }
+
+        // Im LocalStorage speichern
+        function speichern() {
+            localStorage.setItem('mci-todos', JSON.stringify(aufgaben));
+        }
+
+        // =================================================================
+        // EVENT LISTENER
+        // =================================================================
+
+        // Button-Klick
+        hinzufuegenBtn.addEventListener('click', aufgabeHinzufuegen);
+
+        // Enter-Taste im Eingabefeld
+        eingabefeld.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                aufgabeHinzufuegen();
+            }
+        });
+
+        // Filter-Buttons
+        filterButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                setzeFilter(btn.dataset.filter);
+            });
+        });
+
+        // Alle erledigten löschen
+        alleLoeschenBtn.addEventListener('click', alleErloschenenLoeschen);
+
+        // =================================================================
+        // INITIALISIERUNG
+        // =================================================================
+
+        // Beim Laden der Seite: Aufgaben anzeigen
+        anzeigen();
+        console.log('To-Do App geladen. Gespeicherte Aufgaben:', aufgaben.length);
+    </script>
+
+    <!-- Erklärungen für Schüler -->
+    <div style="max-width: 500px; margin: 30px auto; background: white; padding: 20px; border-radius: 15px;">
+        <h2 style="color: #667eea;">Was du hier lernst:</h2>
+        <ul style="line-height: 2;">
+            <li><strong>DOM-Manipulation:</strong> HTML-Elemente mit JavaScript ändern</li>
+            <li><strong>Event Listener:</strong> Auf Klicks und Tastatureingaben reagieren</li>
+            <li><strong>LocalStorage:</strong> Daten im Browser speichern</li>
+            <li><strong>Array-Methoden:</strong> filter(), find(), forEach()</li>
+            <li><strong>Objekte:</strong> Aufgaben als strukturierte Daten</li>
+        </ul>
+
+        <h3 style="margin-top: 20px; color: #667eea;">Erweiterungsideen:</h3>
+        <ol style="line-height: 2;">
+            <li>Füge ein Fälligkeitsdatum hinzu</li>
+            <li>Ermögliche das Bearbeiten von Aufgaben</li>
+            <li>Füge Kategorien/Tags hinzu</li>
+            <li>Implementiere Drag & Drop zum Sortieren</li>
+        </ol>
+    </div>
+
+</body>
+</html>

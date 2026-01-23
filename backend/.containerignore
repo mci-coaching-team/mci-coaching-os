@@ -1,0 +1,58 @@
+# =============================================================================
+# MCI COACHING OS - Backend Container Ignore
+# =============================================================================
+# Diese Dateien werden NICHT in den Container kopiert.
+#
+# FÜR SCHÜLER: Warum ist das wichtig?
+# =============================================================================
+# Go-Projekte haben oft viele Dateien die nicht zum Kompilieren gebraucht werden:
+# - Testdaten (test_data/) - nur für lokale Tests
+# - IDE-Konfiguration (.vscode/, .idea/)
+# - Alte Binaries - werden im Container neu gebaut
+# =============================================================================
+
+# Kompilierte Binaries (werden im Container neu gebaut)
+mci-installer
+opinionated-installer
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Test-Artefakte
+coverage.out
+coverage.html
+*.test
+*.prof
+
+# IDE und Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Versionskontrolle
+.git/
+.gitignore
+
+# Dokumentation
+*.md
+README*
+LICENSE*
+
+# Container-Dateien
+Containerfile
+Dockerfile
+docker-compose*.yml
+.dockerignore
+.containerignore
+
+# Betriebssystem
+.DS_Store
+Thumbs.db
+
+# Temporäre Dateien
+*.log
+*.tmp
+*.bak

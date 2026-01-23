@@ -1,0 +1,45 @@
+# Build artifacts
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Go
+backend/opinionated-installer
+backend/mci-installer
+
+# Node.js
+node_modules/
+frontend/node_modules/
+frontend/dist/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.log
+*.bak
+
+# Build state files
+disk_wiped.txt
+base_image_copied.txt
+first_phase_done.txt
+*.uuid
+luks.key
+luks.uuid
+
+# Cache
+.cache/
+__pycache__/
+*.pyc
+
+# Container build
+repart.d/

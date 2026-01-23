@@ -1,0 +1,18 @@
+{
+  "name": "mci-coaching-os-installer",
+  "type": "module",
+  "version": "2025.01.0",
+  "description": "MCI Coaching OS Installer - Deutsche Bildungs-Distribution für Schulen",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4173"
+  },
+  "dependencies": {
+    "vue": "^3.5.26"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.3",
+    "vite": "^7.3.1"
+  }
+}

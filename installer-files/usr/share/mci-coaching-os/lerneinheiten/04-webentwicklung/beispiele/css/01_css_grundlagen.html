@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<!--
+=============================================================================
+MCI Coaching OS - Webentwicklung Lerneinheit
+CSS Beispiel 1: Grundlagen
+=============================================================================
+
+CSS = Cascading Style Sheets (kaskadierende Stilvorlagen)
+CSS macht HTML hübsch! Es definiert Farben, Größen, Abstände, Layouts usw.
+
+3 Wege CSS einzubinden:
+1. Inline: style="..." direkt im HTML-Element (nicht empfohlen)
+2. Intern: <style>-Tag im <head> (für kleine Projekte)
+3. Extern: Separate .css-Datei (Best Practice für größere Projekte)
+=============================================================================
+-->
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CSS Grundlagen</title>
+
+    <!-- Internes CSS (im <style>-Tag) -->
+    <style>
+        /* ===== GRUNDLEGENDE SELEKTOREN ===== */
+
+        /* Element-Selektor: Alle <h1> Tags */
+        h1 {
+            color: #2c5282;              /* Textfarbe */
+            font-size: 32px;             /* Schriftgröße */
+            text-align: center;          /* Zentriert */
+            border-bottom: 3px solid #4299e1;  /* Unterstrich */
+            padding-bottom: 10px;        /* Innenabstand unten */
+        }
+
+        /* Alle Absätze */
+        p {
+            font-family: Arial, sans-serif;  /* Schriftart */
+            font-size: 16px;
+            line-height: 1.6;            /* Zeilenabstand */
+            color: #333;
+        }
+
+        /* ===== KLASSEN UND IDs ===== */
+
+        /* Klassen-Selektor: Punkt vor dem Namen */
+        /* Kann mehrfach verwendet werden */
+        .highlight {
+            background-color: yellow;
+            padding: 5px;
+        }
+
+        .wichtig {
+            color: red;
+            font-weight: bold;
+        }
+
+        .info-box {
+            background-color: #e6f3ff;
+            border: 1px solid #4299e1;
+            border-radius: 8px;          /* Abgerundete Ecken */
+            padding: 15px;
+            margin: 20px 0;              /* Außenabstand oben/unten */
+        }
+
+        /* ID-Selektor: Raute vor dem Namen */
+        /* Sollte nur einmal pro Seite vorkommen */
+        #hauptbereich {
+            max-width: 800px;
+            margin: 0 auto;              /* Zentriert den Bereich */
+            padding: 20px;
+        }
+
+        /* ===== BOX-MODELL ===== */
+        .box-demo {
+            width: 200px;
+            height: 100px;
+            padding: 20px;               /* Innenabstand */
+            border: 5px solid #333;      /* Rahmen */
+            margin: 20px;                /* Außenabstand */
+            background-color: #f0f0f0;
+        }
+
+        /* ===== PSEUDO-KLASSEN ===== */
+
+        /* Hover: Wenn Maus drüber ist */
+        .button {
+            display: inline-block;
+            padding: 10px 20px;
+            background-color: #4299e1;
+            color: white;
+            text-decoration: none;       /* Unterstrich entfernen */
+            border-radius: 5px;
+            transition: background-color 0.3s;  /* Sanfte Animation */
+        }
+
+        .button:hover {
+            background-color: #2c5282;   /* Dunklere Farbe bei Hover */
+        }
+
+        /* Link-Zustände */
+        a {
+            color: #4299e1;
+        }
+
+        a:visited {
+            color: #805ad5;              /* Besuchte Links */
+        }
+
+        a:hover {
+            text-decoration: none;
+        }
+
+        /* ===== FARBEN IN CSS ===== */
+        .farben-demo {
+            display: flex;
+            gap: 10px;
+            margin: 20px 0;
+        }
+
+        .farbe {
+            width: 100px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 12px;
+            border-radius: 5px;
+        }
+
+        /* Verschiedene Farbformate */
+        .rot { background-color: red; }                    /* Farbname */
+        .gruen { background-color: #00ff00; }              /* Hex */
+        .blau { background-color: rgb(0, 0, 255); }        /* RGB */
+        .transparent { background-color: rgba(0, 0, 0, 0.5); }  /* RGBA */
+    </style>
+</head>
+<body>
+    <div id="hauptbereich">
+        <h1>CSS Grundlagen</h1>
+
+        <p>CSS macht Webseiten <span class="highlight">schön</span>!</p>
+
+        <p class="wichtig">Dieser Text ist wichtig und deshalb rot.</p>
+
+        <div class="info-box">
+            <strong>Info-Box:</strong> Diese Box hat einen Rahmen,
+            abgerundete Ecken und einen farbigen Hintergrund.
+        </div>
+
+        <h2>Das Box-Modell</h2>
+        <p>Jedes HTML-Element ist eine "Box" mit:</p>
+        <ul>
+            <li><strong>Content</strong> - Der eigentliche Inhalt</li>
+            <li><strong>Padding</strong> - Innenabstand (zwischen Inhalt und Rahmen)</li>
+            <li><strong>Border</strong> - Der Rahmen</li>
+            <li><strong>Margin</strong> - Außenabstand (zu anderen Elementen)</li>
+        </ul>
+
+        <div class="box-demo">
+            Ich bin eine Box!
+        </div>
+
+        <h2>Interaktive Elemente</h2>
+        <p>Fahre mit der Maus über den Button:</p>
+        <a href="#" class="button">Hover über mich!</a>
+
+        <h2>Farben in CSS</h2>
+        <div class="farben-demo">
+            <div class="farbe rot">red</div>
+            <div class="farbe gruen">#00ff00</div>
+            <div class="farbe blau">rgb()</div>
+            <div class="farbe transparent">rgba()</div>
+        </div>
+
+        <h2>Übung</h2>
+        <ol>
+            <li>Ändere die Hauptfarbe (blau) zu deiner Lieblingsfarbe</li>
+            <li>Erstelle eine neue Klasse ".warnung" mit orangem Hintergrund</li>
+            <li>Experimentiere mit verschiedenen Hover-Effekten</li>
+        </ol>
+    </div>
+</body>
+</html>

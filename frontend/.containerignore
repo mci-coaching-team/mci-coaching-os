@@ -1,0 +1,77 @@
+# =============================================================================
+# MCI COACHING OS - Container Ignore
+# =============================================================================
+# Diese Dateien werden NICHT in den Container kopiert.
+# Das macht den Build schneller und das Image kleiner.
+#
+# FÜR SCHÜLER: Warum brauchen wir das?
+# =============================================================================
+# Der COPY-Befehl im Containerfile kopiert alle Dateien.
+# Aber manche Dateien brauchen wir nicht:
+# - node_modules/ wird im Container neu installiert
+# - .git/ enthält die Versionshistorie (nicht nötig zum Ausführen)
+# - dist/ wird im Container neu gebaut
+# =============================================================================
+
+# Dependencies (werden im Container neu installiert)
+node_modules/
+.npm/
+.pnpm-store/
+
+# Build-Output (wird im Container generiert)
+dist/
+build/
+.vite/
+
+# Versionskontrolle
+.git/
+.gitignore
+.gitattributes
+
+# IDE und Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Dokumentation (nicht nötig im Container)
+*.md
+README*
+CHANGELOG*
+LICENSE*
+
+# Logs und temporäre Dateien
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.cache/
+
+# Umgebungsvariablen (SICHERHEIT!)
+# Diese Dateien können Passwörter enthalten!
+.env
+.env.*
+*.local
+
+# Tests (nicht nötig in Produktion)
+coverage/
+__tests__/
+*.test.js
+*.test.ts
+*.spec.js
+*.spec.ts
+cypress/
+e2e/
+
+# Container-Dateien selbst
+Containerfile
+Dockerfile
+docker-compose*.yml
+.dockerignore
+.containerignore
+
+# Sonstiges
+.DS_Store
+Thumbs.db
+*.bak

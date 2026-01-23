@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<!--
+=============================================================================
+MCI Coaching OS - Webentwicklung Lerneinheit
+Beispiel 2: Listen und Links
+=============================================================================
+-->
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Listen und Links</title>
+</head>
+<body>
+    <h1>Listen und Links in HTML</h1>
+
+    <!-- ========== LISTEN ========== -->
+
+    <h2>Ungeordnete Liste (Aufzählung mit Punkten)</h2>
+    <ul>
+        <li>Erster Punkt</li>
+        <li>Zweiter Punkt</li>
+        <li>Dritter Punkt</li>
+    </ul>
+
+    <h2>Geordnete Liste (Nummerierung)</h2>
+    <ol>
+        <li>Schritt 1: HTML lernen</li>
+        <li>Schritt 2: CSS lernen</li>
+        <li>Schritt 3: JavaScript lernen</li>
+    </ol>
+
+    <h2>Verschachtelte Liste</h2>
+    <ul>
+        <li>Obst
+            <ul>
+                <li>Äpfel</li>
+                <li>Bananen</li>
+            </ul>
+        </li>
+        <li>Gemüse
+            <ul>
+                <li>Karotten</li>
+                <li>Brokkoli</li>
+            </ul>
+        </li>
+    </ul>
+
+    <hr>
+
+    <!-- ========== LINKS ========== -->
+
+    <h2>Links (Hyperlinks)</h2>
+
+    <!-- Externer Link -->
+    <p>
+        <a href="https://www.wikipedia.de">Wikipedia besuchen</a>
+        (öffnet in diesem Tab)
+    </p>
+
+    <!-- Link in neuem Tab öffnen -->
+    <p>
+        <a href="https://www.python.org" target="_blank">Python Webseite</a>
+        (öffnet in neuem Tab)
+    </p>
+
+    <!-- Lokaler Link (zu anderer Datei) -->
+    <p>
+        <a href="01_grundgeruest.html">Zurück zum Grundgerüst</a>
+    </p>
+
+    <!-- E-Mail Link -->
+    <p>
+        <a href="mailto:beispiel@schule.de">E-Mail schreiben</a>
+    </p>
+
+    <!-- Link mit Titel (erscheint beim Hover) -->
+    <p>
+        <a href="https://www.debian.org" title="Debian ist die Basis von MCI Coaching OS">
+            Debian Webseite
+        </a>
+    </p>
+
+    <hr>
+
+    <!-- ========== BILDER ========== -->
+
+    <h2>Bilder einbinden</h2>
+
+    <!-- Bild mit Alternativtext -->
+    <p>So bindet man Bilder ein:</p>
+    <code>&lt;img src="bild.jpg" alt="Beschreibung"&gt;</code>
+
+    <p>Wichtig: Das <strong>alt</strong>-Attribut beschreibt das Bild für:</p>
+    <ul>
+        <li>Screenreader (für sehbehinderte Menschen)</li>
+        <li>Suchmaschinen</li>
+        <li>Falls das Bild nicht lädt</li>
+    </ul>
+
+    <hr>
+
+    <h2>Übung</h2>
+    <p>Erstelle eine Webseite mit:</p>
+    <ol>
+        <li>Einer Liste deiner Lieblingsfächer</li>
+        <li>Links zu drei Webseiten, die du oft besuchst</li>
+        <li>Mindestens einem Link, der in einem neuen Tab öffnet</li>
+    </ol>
+
+</body>
+</html>

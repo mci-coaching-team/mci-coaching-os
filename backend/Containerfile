@@ -1,0 +1,113 @@
+# =============================================================================
+# MCI COACHING OS - Go Backend Build Container
+# =============================================================================
+# Multi-Stage Build für optimale Image-Größe und Sicherheit
+#
+# Version: 0.9 BETA
+# Datum: 23.01.2026
+# Copyright (C) 2026 Meik Cierpka
+# Lizenz: GNU General Public License v3
+#
+# =============================================================================
+# FÜR SCHÜLER: Was ist ein Go Multi-Stage Build?
+# =============================================================================
+# Go ist eine kompilierte Sprache - der Quellcode wird zu einer einzigen
+# ausführbaren Datei (Binary) kompiliert.
+#
+# Stage 1 (build): Go-Compiler und alle Abhängigkeiten
+#                  → Kompiliert den Quellcode zu einer Binary
+#
+# Stage 2 (production): Minimales Image (nur die Binary)
+#                       → Extrem klein, da Go statisch kompiliert
+#
+# Vorteil: Das finale Image ist nur ~15-20 MB!
+# =============================================================================
+
+# =============================================================================
+# STAGE 1: BUILD
+# =============================================================================
+# Go auf Debian für bessere Kompatibilität
+# SICHERHEIT: Pinned Version für reproduzierbare Builds
+# GOTOOLCHAIN=auto: Lädt automatisch die benötigte Go-Version (z.B. 1.25.6)
+FROM docker.io/library/golang:1.23-bookworm AS build
+
+# Build-Tools installieren (Debian-basiert)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc libc-dev git ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Arbeitsverzeichnis
+WORKDIR /app
+
+# Automatisches Toolchain-Management aktivieren
+ENV GOTOOLCHAIN=auto
+
+# Go Module zuerst kopieren (Layer-Caching)
+# Wenn sich nur der Quellcode ändert, werden Dependencies nicht neu geladen
+COPY go.mod go.sum ./
+RUN go mod download && go mod verify
+
+# Quellcode kopieren
+COPY . .
+
+# Tests ausführen
+RUN go test -v ./...
+
+# Binary kompilieren
+# CGO_ENABLED=0: Statisches Binary ohne C-Abhängigkeiten
+# -ldflags: Optimierungen für kleinere Binary
+#   -s: Symbol-Tabelle entfernen
+#   -w: Debug-Informationen entfernen
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
+    -ldflags="-s -w -X main.Version=2025.01" \
+    -o /app/mci-installer \
+    ./cmd/installer/
+
+# =============================================================================
+# STAGE 2: PRODUCTION
+# =============================================================================
+# Scratch ist das kleinste mögliche Image (0 Bytes Basis)
+# Alternativ: alpine für Shell-Zugang bei Debugging
+# SICHERHEIT: Pinned Version für reproduzierbare Builds
+FROM docker.io/library/alpine:3.21 AS production
+
+# Metadaten
+LABEL maintainer="Meik Cierpka"
+LABEL description="MCI Coaching OS Installer - Go Backend"
+LABEL version="0.9-beta"
+
+# CA-Zertifikate für HTTPS-Verbindungen + curl für Healthcheck
+RUN apk add --no-cache ca-certificates tzdata curl
+
+# Non-root User erstellen
+RUN addgroup -g 1001 -S appgroup \
+    && adduser -u 1001 -S appuser -G appgroup
+
+# Arbeitsverzeichnis
+WORKDIR /app
+
+# Binary aus Build-Stage kopieren
+COPY --from=build --chown=appuser:appgroup /app/mci-installer /app/mci-installer
+
+# Statische Dateien-Verzeichnis erstellen (für Frontend)
+RUN mkdir -p /var/www/html && chown appuser:appgroup /var/www/html
+
+# Als non-root User ausführen
+USER appuser
+
+# Umgebungsvariablen für Container-Betrieb
+# BACK_END_IP_ADDRESS=0.0.0.0: An alle Interfaces binden (für Port-Forwarding)
+ENV BACK_END_IP_ADDRESS=0.0.0.0
+
+# Port 5000 für HTTP-Server
+EXPOSE 5000
+
+# Healthcheck - verwendet curl (wget nicht standardmäßig in Alpine)
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:5000/login || exit 1
+
+# Backend-Server starten
+# -listenPort: HTTP-Port
+# -staticHtmlFolder: Pfad zu Frontend-Dateien
+ENTRYPOINT ["/app/mci-installer"]
+CMD ["backend", "-listenPort", "5000", "-staticHtmlFolder", "/var/www/html/"]

@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<!--
+=============================================================================
+MCI Coaching OS - Webentwicklung Lerneinheit
+JavaScript Beispiel 1: Grundlagen
+=============================================================================
+
+JavaScript macht Webseiten interaktiv!
+Es kann auf Benutzeraktionen reagieren, Inhalte ändern und mehr.
+
+Öffne die Browser-Konsole (F12 → Console) um console.log() Ausgaben zu sehen.
+=============================================================================
+-->
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JavaScript Grundlagen</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        h1 { color: #f0db4f; background: #323330; padding: 15px; border-radius: 8px; }
+        h2 { color: #323330; border-bottom: 2px solid #f0db4f; padding-bottom: 5px; }
+        .demo-box {
+            background: #f5f5f5;
+            padding: 20px;
+            margin: 15px 0;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+        }
+        button {
+            background: #f0db4f;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+        }
+        button:hover { background: #c9b93d; }
+        #ausgabe {
+            background: #323330;
+            color: #f0db4f;
+            padding: 15px;
+            border-radius: 5px;
+            font-family: monospace;
+            min-height: 50px;
+            margin-top: 10px;
+        }
+        input[type="text"], input[type="number"] {
+            padding: 10px;
+            font-size: 16px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            margin: 5px;
+        }
+        code {
+            background: #f0f0f0;
+            padding: 2px 6px;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+    <h1>JavaScript Grundlagen</h1>
+
+    <p><strong>Tipp:</strong> Öffne die Browser-Konsole mit <code>F12</code> um
+    <code>console.log()</code> Ausgaben zu sehen!</p>
+
+    <!-- ===== AUSGABE & VARIABLEN ===== -->
+    <h2>1. Ausgabe und Variablen</h2>
+    <div class="demo-box">
+        <button onclick="zeigeBegruessung()">Begrüßung anzeigen</button>
+        <button onclick="zeigeVariablen()">Variablen anzeigen</button>
+        <div id="ausgabe">Klicke einen Button...</div>
+    </div>
+
+    <!-- ===== RECHNEN ===== -->
+    <h2>2. Einfacher Taschenrechner</h2>
+    <div class="demo-box">
+        <input type="number" id="zahl1" placeholder="Zahl 1" style="width: 80px;">
+        <input type="number" id="zahl2" placeholder="Zahl 2" style="width: 80px;">
+        <br><br>
+        <button onclick="rechne('+')">+</button>
+        <button onclick="rechne('-')">−</button>
+        <button onclick="rechne('*')">×</button>
+        <button onclick="rechne('/')">÷</button>
+        <div id="rechner-ergebnis" style="margin-top: 10px; font-size: 24px;"></div>
+    </div>
+
+    <!-- ===== DOM MANIPULATION ===== -->
+    <h2>3. HTML verändern (DOM)</h2>
+    <div class="demo-box">
+        <p id="text-zum-aendern">Dieser Text kann geändert werden!</p>
+        <button onclick="aendereText()">Text ändern</button>
+        <button onclick="aendereFarbe()">Farbe ändern</button>
+        <button onclick="resetText()">Zurücksetzen</button>
+    </div>
+
+    <!-- ===== EVENTS ===== -->
+    <h2>4. Ereignisse (Events)</h2>
+    <div class="demo-box">
+        <input type="text" id="name-eingabe" placeholder="Gib deinen Namen ein..."
+               oninput="aktualisiereBegruessung()">
+        <p id="live-begruessung">Hallo, Fremder!</p>
+    </div>
+
+    <!-- ===== BEDINGUNGEN ===== -->
+    <h2>5. Bedingungen</h2>
+    <div class="demo-box">
+        <input type="number" id="alter-eingabe" placeholder="Dein Alter">
+        <button onclick="pruefeAlter()">Alter prüfen</button>
+        <p id="alter-ergebnis"></p>
+    </div>
+
+    <!-- ===== SCHLEIFEN ===== -->
+    <h2>6. Schleifen</h2>
+    <div class="demo-box">
+        <button onclick="zeigeSchleife()">Zahlen 1-10 anzeigen</button>
+        <button onclick="zeigeEinmaleins()">5er Einmaleins</button>
+        <div id="schleifen-ausgabe"></div>
+    </div>
+
+    <!-- JavaScript Code -->
+    <script>
+        // ===== VARIABLEN =====
+        // let = Variable, die sich ändern kann
+        // const = Konstante, die sich nicht ändert
+        let besuche = 0;
+        const seitenName = "MCI Coaching OS";
+
+        // ===== FUNKTIONEN =====
+
+        // Funktion für Begrüßung
+        function zeigeBegruessung() {
+            besuche++;
+            const ausgabe = document.getElementById('ausgabe');
+            ausgabe.innerHTML = `
+                Hallo! Willkommen bei ${seitenName}!<br>
+                Du hast diesen Button ${besuche} mal geklickt.
+            `;
+            // Auch in der Konsole ausgeben
+            console.log("Begrüßung angezeigt, Besuche:", besuche);
+        }
+
+        // Variablen demonstrieren
+        function zeigeVariablen() {
+            // Verschiedene Datentypen
+            let name = "Max";           // String (Text)
+            let alter = 15;             // Number (Zahl)
+            let istSchueler = true;     // Boolean (Wahrheitswert)
+            let hobbys = ["Gaming", "Musik", "Sport"];  // Array (Liste)
+
+            const ausgabe = document.getElementById('ausgabe');
+            ausgabe.innerHTML = `
+                <strong>Variablen:</strong><br>
+                Name: ${name} (String)<br>
+                Alter: ${alter} (Number)<br>
+                Ist Schüler: ${istSchueler} (Boolean)<br>
+                Hobbys: ${hobbys.join(", ")} (Array)
+            `;
+        }
+
+        // ===== TASCHENRECHNER =====
+        function rechne(operator) {
+            const z1 = parseFloat(document.getElementById('zahl1').value);
+            const z2 = parseFloat(document.getElementById('zahl2').value);
+            let ergebnis;
+
+            // Prüfen ob Zahlen eingegeben wurden
+            if (isNaN(z1) || isNaN(z2)) {
+                document.getElementById('rechner-ergebnis').innerHTML =
+                    "Bitte gib zwei Zahlen ein!";
+                return;
+            }
+
+            // Rechnen je nach Operator
+            switch (operator) {
+                case '+': ergebnis = z1 + z2; break;
+                case '-': ergebnis = z1 - z2; break;
+                case '*': ergebnis = z1 * z2; break;
+                case '/':
+                    if (z2 === 0) {
+                        document.getElementById('rechner-ergebnis').innerHTML =
+                            "Division durch 0!";
+                        return;
+                    }
+                    ergebnis = z1 / z2;
+                    break;
+            }
+
+            document.getElementById('rechner-ergebnis').innerHTML =
+                `${z1} ${operator} ${z2} = <strong>${ergebnis}</strong>`;
+        }
+
+        // ===== DOM MANIPULATION =====
+        function aendereText() {
+            const element = document.getElementById('text-zum-aendern');
+            element.innerHTML = "Der Text wurde mit JavaScript geändert! 🎉";
+        }
+
+        function aendereFarbe() {
+            const element = document.getElementById('text-zum-aendern');
+            // Zufällige Farbe generieren
+            const farben = ['red', 'blue', 'green', 'purple', 'orange'];
+            const zufallsFarbe = farben[Math.floor(Math.random() * farben.length)];
+            element.style.color = zufallsFarbe;
+            element.style.fontWeight = 'bold';
+        }
+
+        function resetText() {
+            const element = document.getElementById('text-zum-aendern');
+            element.innerHTML = "Dieser Text kann geändert werden!";
+            element.style.color = 'black';
+            element.style.fontWeight = 'normal';
+        }
+
+        // ===== EVENTS =====
+        function aktualisiereBegruessung() {
+            const name = document.getElementById('name-eingabe').value;
+            const begruessung = document.getElementById('live-begruessung');
+
+            if (name.length > 0) {
+                begruessung.innerHTML = `Hallo, <strong>${name}</strong>! 👋`;
+            } else {
+                begruessung.innerHTML = "Hallo, Fremder!";
+            }
+        }
+
+        // ===== BEDINGUNGEN =====
+        function pruefeAlter() {
+            const alter = parseInt(document.getElementById('alter-eingabe').value);
+            const ergebnis = document.getElementById('alter-ergebnis');
+
+            if (isNaN(alter)) {
+                ergebnis.innerHTML = "Bitte gib ein gültiges Alter ein!";
+                return;
+            }
+
+            let text;
+            if (alter < 14) {
+                text = "Du bist noch ein Kind.";
+            } else if (alter < 18) {
+                text = "Du bist ein Jugendlicher.";
+            } else if (alter < 65) {
+                text = "Du bist erwachsen.";
+            } else {
+                text = "Du bist im Rentenalter.";
+            }
+
+            ergebnis.innerHTML = `Mit ${alter} Jahren: ${text}`;
+        }
+
+        // ===== SCHLEIFEN =====
+        function zeigeSchleife() {
+            const ausgabe = document.getElementById('schleifen-ausgabe');
+            let text = "Zahlen: ";
+
+            for (let i = 1; i <= 10; i++) {
+                text += i;
+                if (i < 10) text += ", ";
+            }
+
+            ausgabe.innerHTML = text;
+        }
+
+        function zeigeEinmaleins() {
+            const ausgabe = document.getElementById('schleifen-ausgabe');
+            let text = "5er Einmaleins:<br>";
+
+            for (let i = 1; i <= 10; i++) {
+                text += `5 × ${i} = ${5 * i}<br>`;
+            }
+
+            ausgabe.innerHTML = text;
+        }
+
+        // Beim Laden der Seite
+        console.log("Seite geladen! Willkommen bei den JavaScript Grundlagen.");
+    </script>
+
+    <h2>Übung</h2>
+    <ol>
+        <li>Füge dem Taschenrechner eine "Modulo" (%) Operation hinzu</li>
+        <li>Erweitere die Altersüberprüfung um eine Kategorie "Senior (80+)"</li>
+        <li>Erstelle einen Button, der die aktuelle Uhrzeit anzeigt</li>
+    </ol>
+
+</body>
+</html>

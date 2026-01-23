@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<!--
+=============================================================================
+MCI Coaching OS - Webentwicklung Lerneinheit
+Beispiel 3: Tabellen und Formulare
+=============================================================================
+-->
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tabellen und Formulare</title>
+    <style>
+        /* Einfaches Styling für bessere Lesbarkeit */
+        table { border-collapse: collapse; margin: 20px 0; }
+        th, td { border: 1px solid #333; padding: 10px; }
+        th { background-color: #4a90d9; color: white; }
+        tr:nth-child(even) { background-color: #f0f0f0; }
+        form { background: #f5f5f5; padding: 20px; max-width: 400px; }
+        label { display: block; margin-top: 10px; }
+        input, select, textarea { width: 100%; padding: 8px; margin-top: 5px; }
+        button { margin-top: 15px; padding: 10px 20px; background: #4a90d9; color: white; border: none; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h1>Tabellen und Formulare</h1>
+
+    <!-- ========== TABELLEN ========== -->
+
+    <h2>Tabellen</h2>
+    <p>Tabellen sind gut für tabellarische Daten (nicht für Layout!).</p>
+
+    <table>
+        <!-- Tabellenkopf -->
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Fach</th>
+                <th>Note</th>
+            </tr>
+        </thead>
+        <!-- Tabellenkörper -->
+        <tbody>
+            <tr>
+                <td>Max</td>
+                <td>Mathe</td>
+                <td>2</td>
+            </tr>
+            <tr>
+                <td>Anna</td>
+                <td>Deutsch</td>
+                <td>1</td>
+            </tr>
+            <tr>
+                <td>Tim</td>
+                <td>Informatik</td>
+                <td>1</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <p><strong>Erklärung:</strong></p>
+    <ul>
+        <li><code>&lt;table&gt;</code> - Tabelle beginnen</li>
+        <li><code>&lt;tr&gt;</code> - Table Row (Zeile)</li>
+        <li><code>&lt;th&gt;</code> - Table Header (Kopfzelle)</li>
+        <li><code>&lt;td&gt;</code> - Table Data (Datenzelle)</li>
+    </ul>
+
+    <hr>
+
+    <!-- ========== FORMULARE ========== -->
+
+    <h2>Formulare</h2>
+    <p>Formulare ermöglichen Benutzereingaben.</p>
+
+    <form action="#" method="post">
+        <!-- Textfeld -->
+        <label for="name">Name:</label>
+        <input type="text" id="name" name="name" placeholder="Dein Name" required>
+
+        <!-- E-Mail -->
+        <label for="email">E-Mail:</label>
+        <input type="email" id="email" name="email" placeholder="beispiel@schule.de">
+
+        <!-- Passwort -->
+        <label for="passwort">Passwort:</label>
+        <input type="password" id="passwort" name="passwort">
+
+        <!-- Zahl -->
+        <label for="alter">Alter:</label>
+        <input type="number" id="alter" name="alter" min="10" max="99">
+
+        <!-- Dropdown-Auswahl -->
+        <label for="klasse">Klasse:</label>
+        <select id="klasse" name="klasse">
+            <option value="">Bitte wählen...</option>
+            <option value="9a">9a</option>
+            <option value="9b">9b</option>
+            <option value="10a">10a</option>
+            <option value="10b">10b</option>
+        </select>
+
+        <!-- Radio Buttons (nur eine Auswahl möglich) -->
+        <label>Geschlecht:</label>
+        <div style="display: flex; gap: 20px;">
+            <label><input type="radio" name="geschlecht" value="m"> Männlich</label>
+            <label><input type="radio" name="geschlecht" value="w"> Weiblich</label>
+            <label><input type="radio" name="geschlecht" value="d"> Divers</label>
+        </div>
+
+        <!-- Checkboxen (mehrere Auswahlen möglich) -->
+        <label>Interessen:</label>
+        <label><input type="checkbox" name="interesse" value="programmieren"> Programmieren</label>
+        <label><input type="checkbox" name="interesse" value="gaming"> Gaming</label>
+        <label><input type="checkbox" name="interesse" value="musik"> Musik</label>
+
+        <!-- Mehrzeiliges Textfeld -->
+        <label for="nachricht">Nachricht:</label>
+        <textarea id="nachricht" name="nachricht" rows="4" placeholder="Deine Nachricht..."></textarea>
+
+        <!-- Absenden-Button -->
+        <button type="submit">Absenden</button>
+    </form>
+
+    <hr>
+
+    <h2>Wichtige Input-Typen</h2>
+    <ul>
+        <li><code>text</code> - Normales Textfeld</li>
+        <li><code>email</code> - E-Mail (wird validiert)</li>
+        <li><code>password</code> - Passwort (versteckt)</li>
+        <li><code>number</code> - Nur Zahlen</li>
+        <li><code>date</code> - Datumsauswahl</li>
+        <li><code>color</code> - Farbauswahl</li>
+        <li><code>range</code> - Schieberegler</li>
+        <li><code>file</code> - Datei-Upload</li>
+    </ul>
+
+    <h2>Übung</h2>
+    <p>Erstelle ein Anmeldeformular für einen Schulausflug mit:</p>
+    <ol>
+        <li>Name und Klasse</li>
+        <li>Auswahl des Essens (vegetarisch/nicht-vegetarisch)</li>
+        <li>Checkbox für Einverständnis der Eltern</li>
+    </ol>
+
+</body>
+</html>

@@ -1,0 +1,143 @@
+# =============================================================================
+# MCI COACHING OS - Podman Compose Konfiguration
+# =============================================================================
+# Diese Datei definiert alle Container für die Entwicklungsumgebung.
+#
+# Version: 0.9 BETA
+# Datum: 23.01.2026
+# Copyright (C) 2026 Meik Cierpka
+#
+# SICHERHEIT: Resource Limits und Healthchecks aktiviert
+# Lizenz: GNU General Public License v3
+#
+# =============================================================================
+# FÜR SCHÜLER: Was ist Container-Orchestrierung?
+# =============================================================================
+# Container-Orchestrierung bedeutet, mehrere Container zusammen zu verwalten:
+#
+# 1. Frontend (Nginx): Liefert die Web-Oberfläche aus
+# 2. Backend (Go): Verarbeitet API-Anfragen und startet die Installation
+#
+# Mit Podman-Compose können beide Container mit einem Befehl gestartet werden.
+#
+# Befehle:
+#   podman-compose up -d     # Starten im Hintergrund
+#   podman-compose down      # Stoppen
+#   podman-compose logs -f   # Logs anzeigen
+#   podman-compose ps        # Status anzeigen
+# =============================================================================
+
+version: "3.8"
+
+services:
+  # ===========================================================================
+  # FRONTEND - Nginx mit Vue.js
+  # ===========================================================================
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Containerfile
+    image: mci-coaching-os-frontend:latest
+    container_name: mci-frontend
+    restart: unless-stopped
+
+    # Ports: Host:Container
+    # Port für die Web-Oberfläche (konfigurierbar über .env)
+    ports:
+      - "${FRONTEND_PORT:-8180}:8080"
+
+    # Abhängigkeit: Backend muss zuerst starten
+    depends_on:
+      backend:
+        condition: service_started
+
+    # Netzwerk für Container-Kommunikation
+    networks:
+      - mci-network
+
+    # Resource Limits für Container
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+        reservations:
+          cpus: '0.1'
+          memory: 64M
+
+    # Labels für Dokumentation
+    labels:
+      - "de.mci-coaching-os.description=Web-Frontend (Nginx + Vue.js)"
+      - "de.mci-coaching-os.version=0.9-beta"
+
+  # ===========================================================================
+  # BACKEND - Go HTTP-Server
+  # ===========================================================================
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Containerfile
+    image: mci-coaching-os-backend:latest
+    container_name: mci-backend
+    restart: unless-stopped
+
+    # Ports: Host:Container
+    # Port für die API (konfigurierbar über .env)
+    ports:
+      - "${BACKEND_PORT:-5050}:5000"
+
+    # Umgebungsvariablen
+    environment:
+      # An alle Interfaces binden (für Container-Netzwerk)
+      - BACK_END_IP_ADDRESS=0.0.0.0
+      # Nicht-interaktiver Modus (keine Terminal-Eingaben)
+      - NON_INTERACTIVE=yes
+      # Pfad zum Installer-Skript (im echten Einsatz anpassen)
+      - INSTALLER_SCRIPT=/usr/local/bin/installer.sh
+
+    # Volumes für Daten-Persistenz
+    volumes:
+      # Frontend-Dateien (wenn Backend sie ausliefern soll)
+      - frontend-dist:/var/www/html:ro
+      # Logs persistent speichern
+      - backend-logs:/var/log/mci-installer
+
+    # Netzwerk
+    networks:
+      - mci-network
+
+    # Resource Limits für Container
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.2'
+          memory: 128M
+
+    # Labels
+    labels:
+      - "de.mci-coaching-os.description=Go Backend (HTTP API)"
+      - "de.mci-coaching-os.version=0.9-beta"
+
+# =============================================================================
+# NETZWERKE
+# =============================================================================
+networks:
+  mci-network:
+    driver: bridge
+    # Netzwerk-Name für bessere Übersicht
+    name: mci-coaching-os-network
+
+# =============================================================================
+# VOLUMES
+# =============================================================================
+volumes:
+  # Volume für Frontend-Build-Artefakte
+  frontend-dist:
+    name: mci-frontend-dist
+
+  # Volume für Backend-Logs
+  backend-logs:
+    name: mci-backend-logs

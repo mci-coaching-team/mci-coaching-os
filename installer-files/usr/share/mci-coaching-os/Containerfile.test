@@ -1,0 +1,98 @@
+# =============================================================================
+# MCI COACHING OS - Willkommens-Assistent Test Container
+# =============================================================================
+# Testet den Willkommens-Assistenten in einer isolierten Umgebung
+#
+# Build:
+#   podman build -t mci-wizard-test -f Containerfile.test .
+#
+# Run (nur Tests):
+#   podman run --rm mci-wizard-test
+#
+# Run (mit GUI via X11):
+#   podman run --rm -e DISPLAY=$DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix mci-wizard-test gui
+#
+# =============================================================================
+
+FROM docker.io/library/python:3.12-slim
+
+LABEL maintainer="Meik Cierpka"
+LABEL description="MCI Coaching OS - Welcome Wizard Test"
+
+# System-Pakete für GUI
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    # Basis-Bibliotheken für Qt/GTK
+    libglib2.0-0 \
+    libfontconfig1 \
+    libfreetype6 \
+    # Für PyQt6
+    libgl1 \
+    libegl1 \
+    libxkbcommon0 \
+    libdbus-1-3 \
+    libxcb-cursor0 \
+    libxcb-icccm4 \
+    libxcb-keysyms1 \
+    libxcb-shape0 \
+    libxcb-xinerama0 \
+    libxcb-render-util0 \
+    libxcb-image0 \
+    # Für Tkinter (Fallback)
+    python3-tk \
+    # Virtuelles Display für headless Tests
+    xvfb \
+    # Aufräumen
+    && rm -rf /var/lib/apt/lists/*
+
+# Python-Pakete
+RUN pip install --no-cache-dir PyQt6
+
+# Arbeitsverzeichnis
+WORKDIR /app
+
+# Dateien kopieren
+COPY welcome-wizard.py .
+COPY test-wizard.py .
+
+# Desktop-Dateien (für Tests)
+RUN mkdir -p /usr/share/applications /etc/xdg/autostart
+
+# Lerneinheiten-Verzeichnis simulieren
+RUN mkdir -p /usr/share/mci-coaching-os/lerneinheiten/{01-linux-grundlagen,02-terminal-basics,03-python-einfuehrung,04-webentwicklung,05-datenbanken,06-netzwerke}
+
+# Test-Skript ausführbar machen
+RUN chmod +x test-wizard.py welcome-wizard.py
+
+# Startskript
+COPY --chmod=755 <<'EOF' /app/entrypoint.sh
+#!/bin/bash
+set -e
+
+case "${1:-test}" in
+    test)
+        echo "Starte Tests..."
+        python3 test-wizard.py
+        ;;
+    gui)
+        echo "Starte GUI mit virtuellem Display..."
+        export DISPLAY=:99
+        Xvfb :99 -screen 0 1024x768x24 &
+        sleep 1
+        python3 welcome-wizard.py --force
+        ;;
+    gui-native)
+        echo "Starte GUI mit nativem Display..."
+        python3 welcome-wizard.py --force
+        ;;
+    shell)
+        exec /bin/bash
+        ;;
+    *)
+        echo "Verwendung: $0 {test|gui|gui-native|shell}"
+        exit 1
+        ;;
+esac
+EOF
+
+ENTRYPOINT ["/app/entrypoint.sh"]
+CMD ["test"]

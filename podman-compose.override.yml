@@ -1,0 +1,42 @@
+# =============================================================================
+# MCI COACHING OS - Entwicklungs-Konfiguration (Override)
+# =============================================================================
+# Diese Datei erweitert podman-compose.yml für die Entwicklung.
+# Sie wird automatisch geladen wenn sie existiert.
+#
+# Unterschiede zur Produktion:
+# - Volumes für Live-Reload
+# - Debug-Logging
+# - Zusätzliche Ports
+# =============================================================================
+
+version: "3.8"
+
+services:
+  # ===========================================================================
+  # FRONTEND - Entwicklungs-Erweiterungen
+  # ===========================================================================
+  frontend:
+    # Volumes für Entwicklung (Live-Änderungen ohne Rebuild)
+    volumes:
+      # Source-Code mounten für schnelle Änderungen
+      - ./frontend/src:/app/src:ro
+
+    # Zusätzliche Umgebungsvariablen für Entwicklung
+    environment:
+      - NODE_ENV=development
+
+  # ===========================================================================
+  # BACKEND - Entwicklungs-Erweiterungen
+  # ===========================================================================
+  backend:
+    # Debug-Logging aktivieren
+    environment:
+      - BACK_END_IP_ADDRESS=0.0.0.0
+      - NON_INTERACTIVE=yes
+      - LOG_LEVEL=debug
+
+    # Test-Daten mounten
+    volumes:
+      - ./backend/test_data:/app/test_data:ro
+      - backend-logs:/var/log/mci-installer
