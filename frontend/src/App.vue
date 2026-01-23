@@ -405,7 +405,7 @@ export default {
     <h1>MCI Coaching OS Installer</h1>
     <p>
       Die deutsche Bildungs-Distribution für Schulen, basierend auf
-      <strong>Debian Trixie (Stable)</strong> mit <strong>KDE Plasma 6</strong>.
+      <strong>Debian Testing</strong> (Rolling Release) mit <strong>KDE Plasma 6</strong>.
     </p>
 
     <h2>Anleitung</h2>
@@ -420,7 +420,7 @@ export default {
 
     <h2>Funktionen</h2>
     <ul>
-      <li>Debian Trixie (Stable) mit langfristigem Support</li>
+      <li>Debian Testing (Rolling Release) mit aktuellster Software</li>
       <li>KDE Plasma 6 Desktop-Umgebung</li>
       <li>Vollständige deutsche Lokalisierung</li>
       <li>Vollständige Festplattenverschlüsselung (DSGVO-konform)</li>
