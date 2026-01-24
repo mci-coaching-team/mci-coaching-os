@@ -100,7 +100,7 @@ sudo ./make_image.sh
 | Backend-Model | `backend/internal/model/` | Datenmodelle und Parsing |
 | Backend-TUI | `backend/internal/tui/` | Terminal-Oberfläche mit tview |
 | Frontend | `frontend/src/` | Vue 3 Web-GUI mit HTTPS/WSS-Unterstützung |
-| Installer-Module | `scripts/installer/modules/` | Modulare Bash-Skripte (00-12) |
+| Installer-Module | `scripts/installer/modules/` | Modulare Bash-Skripte (00-17) |
 | Image-Builder | `scripts/image-builder/modules/` | Modulare Build-Skripte |
 | Konfiguration | `installer-files/boot/efi/installer.ini` | Voreinstellungen |
 | Lerneinheiten | `installer-files/usr/share/mci-coaching-os/lerneinheiten/` | Bildungsmaterialien |
@@ -145,7 +145,11 @@ scripts/installer/modules/
 ├── 10_education.sh    # Bildungspakete
 ├── 11_security.sh     # UFW, Updates
 ├── 12_cleanup.sh      # Aufräumen
-└── 13_ai.sh           # KI-Werkzeuge (Alpaca + Ollama)
+├── 13_ai.sh           # KI-Werkzeuge (Alpaca + Ollama)
+├── 14_branding.sh     # Plymouth, WhiteSur Theme, KWin
+├── 15_performance.sh  # ZRAM, Sysctl, I/O-Scheduler
+├── 16_tools.sh        # MCI-Tools (mci-update, etc.)
+└── 17_systemd_services.sh  # Services, AppArmor, Modprobe
 ```
 
 ### Backend-Endpunkte
@@ -201,9 +205,55 @@ ENABLE_AI_TOOLS=true             # KI-Oberfläche und lokale KI-Engine
 ENABLE_AI_AMD_SUPPORT=false      # AMD ROCm GPU-Beschleunigung
 ENABLE_AI_EXTERNAL_ACCESS=true   # API-Zugriff für n8n, eigene Skripte
 
+# Branding und Design
+ENABLE_BRANDING=true             # Plymouth, WhiteSur Theme, KWin-Effekte
+
+# Performance-Optimierungen
+ENABLE_PERFORMANCE_TUNING=true   # ZRAM, Sysctl, I/O-Scheduler
+
+# MCI-Tools
+ENABLE_MCI_TOOLS=true            # Verwaltungs-Tools installieren
+
 # Automatische Installation
 AUTO_INSTALL=true                # Für unbeaufsichtigte Installation
 ```
+
+## MCI-Tools
+
+Integrierte Verwaltungs-Tools für System-Administration:
+
+| Tool | Beschreibung |
+|------|--------------|
+| `mci-about` | Systeminformationen anzeigen |
+| `mci-update` | Intelligentes Update (APT + Flatpak) |
+| `mci-cleanup` | System bereinigen und Speicher freigeben |
+| `mci-health-check` | System-Diagnose durchführen |
+| `mci-security-audit` | Sicherheitsprüfung mit Score |
+| `mci-backup` | Verschlüsselte Backups mit restic |
+| `mci-zram-setup` | ZRAM-Swap verwalten |
+
+### Systemd-Services
+
+| Service | Typ | Beschreibung |
+|---------|-----|--------------|
+| `mci-zram.service` | system | ZRAM-Swap beim Start |
+| `mci-firstboot.service` | system | Ersteinrichtung (einmalig) |
+| `mci-health-monitor.service` | system | Kontinuierliche Überwachung |
+| `mci-security-audit.timer` | system | Tägliche Sicherheitsprüfung (03:00) |
+| `mci-backup.timer` | user | Automatisches Backup (12:00) |
+| `mci-wallpaper-day.timer` | user | Tag-Hintergrund (07:00) |
+| `mci-wallpaper-night.timer` | user | Nacht-Hintergrund (20:00) |
+
+### AppArmor-Profile
+
+| Profil | Anwendung |
+|--------|-----------|
+| `mci-firefox` | Firefox Browser |
+| `mci-chromium` | Chromium/Chrome Browser |
+| `mci-libreoffice` | LibreOffice Suite |
+| `mci-vlc` | VLC Mediaplayer |
+| `mci-thunderbird` | Thunderbird E-Mail |
+| `mci-ollama` | Ollama KI-Server |
 
 ## Testen
 
@@ -284,6 +334,10 @@ Software wird bevorzugt über Flatpak installiert, wenn möglich:
 - **HTTPS/WSS Support:** Protokoll-Erkennung im Frontend
 - **UFW Firewall:** Standardmäßig aktiviert
 - **Automatische Updates:** unattended-upgrades konfiguriert
+- **AppArmor-Profile:** Sandboxing für Browser, Office, KI-Services
+- **Kernel-Härtung:** ASLR, ptrace-Einschränkung, BPF-Hardening via sysctl
+- **Modprobe-Blacklists:** Unsichere Dateisysteme und Protokolle deaktiviert
+- **Security-Audit:** Tägliche automatische Sicherheitsprüfung
 
 ### Einschränkungen
 

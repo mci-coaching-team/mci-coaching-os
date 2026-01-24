@@ -1,0 +1,14 @@
+[Desktop Entry]
+Name=MCI Security Audit
+Name[de]=MCI Sicherheitspruefung
+GenericName=Security Audit Tool
+GenericName[de]=Sicherheitspruefung
+Comment=Check your system security configuration
+Comment[de]=Pruefe die Sicherheitskonfiguration deines Systems
+Exec=konsole -e /usr/local/bin/mci-security-audit
+Icon=security-high
+Terminal=false
+Type=Application
+Categories=System;Security;
+Keywords=security;sicherheit;audit;pruefung;mci;
+StartupNotify=true

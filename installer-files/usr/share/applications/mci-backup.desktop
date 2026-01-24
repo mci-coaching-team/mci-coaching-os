@@ -1,0 +1,14 @@
+[Desktop Entry]
+Name=MCI Backup
+Name[de]=MCI Datensicherung
+GenericName=Backup Tool
+GenericName[de]=Datensicherung
+Comment=Backup your personal files with encryption
+Comment[de]=Sichere deine persoenlichen Dateien mit Verschluesselung
+Exec=konsole -e /usr/local/bin/mci-backup --interactive
+Icon=folder-sync
+Terminal=false
+Type=Application
+Categories=System;Utility;Archiving;
+Keywords=backup;sicherung;restic;verschluesselung;mci;
+StartupNotify=true

@@ -1,0 +1,93 @@
+# ============================================================================
+# MCI Coaching OS - Flatpak Apps für Ersteinrichtung
+# ============================================================================
+# Diese Apps werden beim ersten Start automatisch installiert.
+# Alle Apps sind DSGVO-konform und fuer den Bildungsbereich geeignet.
+#
+# Format: Eine App-ID pro Zeile, Kommentare mit #
+#
+# Copyright (C) 2026 Meik Cierpka
+# Lizenz: GNU General Public License v3
+# ============================================================================
+
+# ============================================================================
+# PRODUKTIVITAET
+# ============================================================================
+
+# OnlyOffice - Microsoft Office Alternative (DSGVO-konform)
+org.onlyoffice.desktopeditors
+
+# Obsidian - Notizen und Wissensmanagement
+md.obsidian.Obsidian
+
+# ============================================================================
+# ENTWICKLUNG & PROGRAMMIERUNG
+# ============================================================================
+
+# Visual Studio Code - Code-Editor fuer Anfaenger und Profis
+com.visualstudio.code
+
+# Thonny - Python IDE fuer Anfaenger
+org.thonny.Thonny
+
+# ============================================================================
+# MEDIEN & KREATIVITAET
+# ============================================================================
+
+# GIMP - Bildbearbeitung
+org.gimp.GIMP
+
+# Inkscape - Vektorgrafik
+org.inkscape.Inkscape
+
+# Kdenlive - Videobearbeitung
+org.kde.kdenlive
+
+# Audacity - Audiobearbeitung
+org.audacityteam.Audacity
+
+# ============================================================================
+# KOMMUNIKATION (lokal/selbstgehostet)
+# ============================================================================
+
+# Signal - Sichere Kommunikation
+org.signal.Signal
+
+# ============================================================================
+# BILDUNG & LERNEN
+# ============================================================================
+
+# Anki - Karteikarten-Lernsystem
+net.ankiweb.Anki
+
+# GeoGebra - Mathematik-Visualisierung
+org.geogebra.GeoGebra
+
+# Scratch - Visuelle Programmierung fuer Anfaenger
+edu.mit.Scratch
+
+# ============================================================================
+# WISSENSCHAFT & TECHNIK
+# ============================================================================
+
+# Fritzing - Elektronik-Schaltplaene
+org.fritzing.Fritzing
+
+# ============================================================================
+# SPIELE (Bildungsspiele)
+# ============================================================================
+
+# Mindustry - Logik und Automatisierung
+com.github.Anuken.Mindustry
+
+# ============================================================================
+# HINWEIS FUER ADMINISTRATOREN
+# ============================================================================
+# Um weitere Apps hinzuzufuegen:
+# 1. App-ID auf flathub.org suchen
+# 2. Hier eintragen (eine ID pro Zeile)
+# 3. Beim naechsten Firstboot wird die App installiert
+#
+# Um Apps zu entfernen:
+# - Zeile loeschen oder mit # auskommentieren
+# ============================================================================

@@ -6,8 +6,8 @@ Dieses Dokument beschreibt die schrittweise Integration der optimierten Systemei
 vom Golden-Master-System in das MCI Coaching OS Installer-Projekt.
 
 **Datum:** 24.01.2026
-**Version:** 1.0
-**Status:** Planungsphase
+**Version:** 2.0
+**Status:** ABGESCHLOSSEN
 
 ---
 
@@ -59,13 +59,14 @@ Bereits implementiert:
 - ✅ KI-Integration (Alpaca + Ollama)
 - ✅ Plymouth + WhiteSur Branding
 
-Noch nicht implementiert:
-- ❌ ZRAM-Konfiguration
-- ❌ Sysctl-Optimierungen (Performance/Security)
-- ❌ MCI-Tools (mci-launcher, mci-health-check, etc.)
-- ❌ I/O-Scheduler-Optimierung
-- ❌ AppArmor-Profile
-- ❌ Systemd User-Services (Backup-Timer, Wallpaper-Timer)
+Implementiert (Sprint 1-4):
+- ✅ ZRAM-Konfiguration (Sprint 1)
+- ✅ Sysctl-Optimierungen (Performance/Security) (Sprint 1)
+- ✅ MCI-Tools (mci-about, mci-health-check, etc.) (Sprint 2)
+- ✅ I/O-Scheduler-Optimierung (Sprint 1)
+- ✅ AppArmor-Profile (Sprint 3)
+- ✅ Systemd User-Services (Backup-Timer, Wallpaper-Timer) (Sprint 3)
+- ✅ Dokumentation & Tests (Sprint 4)
 
 ---
 
@@ -574,26 +575,36 @@ test_full_boot() {
 
 ---
 
-## 9. Nächste Schritte
+## 9. Abgeschlossene Meilensteine
 
-### Sofort (Heute)
+### Sprint 1: Performance-Grundlagen ✅
+- [x] Modul 15_performance.sh erstellt
+- [x] ZRAM-Integration implementiert
+- [x] Sysctl-Configs integriert (Performance + Security)
+- [x] I/O-Scheduler implementiert
 
-1. [ ] Diesen Projektplan reviewen
-2. [ ] Prioritäten mit dem Team abstimmen
-3. [ ] Sprint 1 starten: `15_performance.sh` erstellen
+### Sprint 2: MCI-Tools ✅
+- [x] mci-about implementiert
+- [x] mci-health-check implementiert
+- [x] mci-update implementiert
+- [x] mci-cleanup implementiert
+- [x] mci-zram-setup implementiert
+- [x] Modul 16_tools.sh erstellt
 
-### Diese Woche
+### Sprint 3: Systemd & Security ✅
+- [x] System-Services (mci-zram, mci-health-monitor, mci-firstboot, mci-security-audit)
+- [x] User-Services (mci-backup.timer, mci-wallpaper-day/night.timer)
+- [x] AppArmor-Profile integriert (7 Profile)
+- [x] Modprobe-Blacklists erstellt (3 Dateien)
+- [x] Neue Tools: mci-security-audit, mci-health-monitor, mci-firstboot, mci-backup, mci-wallpaper-switch
+- [x] Modul 17_systemd_services.sh erstellt
 
-1. [ ] ZRAM-Integration implementieren
-2. [ ] Sysctl-Configs integrieren
-3. [ ] I/O-Scheduler implementieren
-4. [ ] Erste Tests durchführen
-
-### Nächste Woche
-
-1. [ ] MCI-Tools debuggen und integrieren
-2. [ ] Systemd-Services erstellen
-3. [ ] Desktop-Integration
+### Sprint 4: Dokumentation & Polish ✅
+- [x] CLAUDE.md aktualisiert
+- [x] Smoke-Tests erstellt (scripts/tests/smoke-tests.sh)
+- [x] Flatpak-Liste für Firstboot erstellt
+- [x] Desktop-Einträge für neue Tools erstellt
+- [x] Projektplan aktualisiert
 
 ---
 
