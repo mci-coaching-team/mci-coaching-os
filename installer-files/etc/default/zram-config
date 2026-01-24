@@ -1,0 +1,67 @@
+# ============================================================================
+# MCI Coaching OS - ZRAM Konfiguration
+# ============================================================================
+# ZRAM erstellt komprimierte RAM-basierte Swap-Partitionen.
+#
+# Vorteile gegenueber traditionellem Swap:
+# - Schneller als SSD/HDD Swap
+# - Effektive Speichererweiterung durch Kompression
+# - Reduziert Schreibzyklen auf SSDs
+#
+# Copyright (C) 2026 Meik Cierpka
+# Lizenz: GNU General Public License v3
+#
+# ============================================================================
+# FUER SCHUELER: Was ist ZRAM?
+# ============================================================================
+# Stell dir ZRAM wie einen Kompressionsalgorithmus fuer deinen RAM vor:
+#
+# Ohne ZRAM:
+#   RAM voll -> Daten auf langsame Festplatte auslagern -> System wird langsam
+#
+# Mit ZRAM:
+#   RAM voll -> Daten komprimieren und im RAM behalten -> System bleibt schnell
+#
+# Beispiel: 16 GB RAM + 50% ZRAM mit 2:1 Kompression = effektiv ~24 GB
+# ============================================================================
+
+# ZRAM aktivieren (yes/no)
+ZRAM_ENABLED=yes
+
+# Kompressionsalgorithmus
+# - lz4: Sehr schnell, geringere Kompression
+# - zstd: Beste Balance zwischen Geschwindigkeit und Kompression (empfohlen)
+ZRAM_ALGORITHM=zstd
+
+# ZRAM-Groesse als Prozent des RAM
+# 50 = 50% des physischen RAM (empfohlen fuer Desktop)
+# Bei 16GB RAM -> 8GB ZRAM
+# Mit ~2:1 Kompression -> effektiv ~16GB zusaetzlicher Speicher
+ZRAM_PERCENTAGE=50
+
+# Anzahl der ZRAM-Geraete (1 ist optimal fuer Desktop)
+ZRAM_DEVICES=1
+
+# Swap-Prioritaet (hoeher = bevorzugt)
+# 32767 = Maximum, ZRAM wird vor Festplatten-Swap verwendet
+ZRAM_PRIORITY=32767
+
+# ============================================================================
+# Kernel-Parameter (werden automatisch angewendet)
+# ============================================================================
+
+# Swappiness bei aktivem ZRAM
+# 180 = Kernel nutzt ZRAM aggressiv (empfohlen fuer ZRAM)
+# Standard ohne ZRAM waere 60
+ZRAM_SWAPPINESS=180
+
+# Page Cluster bei ZRAM
+# 0 = Einzelne Pages (optimal fuer ZRAM)
+ZRAM_PAGE_CLUSTER=0
+
+# ============================================================================
+# Status pruefen:
+#   zramctl              # Zeigt ZRAM-Geraete
+#   swapon --show        # Zeigt Swap-Bereiche
+#   cat /proc/swaps      # Alternative Ansicht
+# ============================================================================

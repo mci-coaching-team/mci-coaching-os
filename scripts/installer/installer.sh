@@ -110,6 +110,7 @@ INSTALL_STEPS=(
     "10_education:install_education:Bildungspakete installieren"
     "13_ai:install_ai:KI-Werkzeuge installieren"
     "14_branding:install_branding:Branding installieren"
+    "15_performance:install_performance:Performance optimieren"
     "11_security:setup_security:Sicherheit konfigurieren"
     "12_cleanup:run_cleanup:Aufräumen und fertigstellen"
 )

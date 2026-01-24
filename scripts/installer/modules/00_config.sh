@@ -71,6 +71,9 @@
 # --- Branding und Design ---
 : "${ENABLE_BRANDING:=true}"                 # MCI Branding installieren
 
+# --- Performance-Optimierungen ---
+: "${ENABLE_PERFORMANCE_TUNING:=true}"       # ZRAM, Sysctl, I/O-Scheduler
+
 # --- Bildungseinstellungen ---
 : "${SCHOOL_NAME:=}"                          # Schulname (optional)
 : "${ENABLE_LEARNING_UNITS:=true}"           # Lerneinheiten installieren

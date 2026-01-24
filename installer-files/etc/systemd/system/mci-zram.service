@@ -1,0 +1,52 @@
+# ============================================================================
+# MCI Coaching OS - ZRAM Systemd Service
+# ============================================================================
+# Dieser Service startet ZRAM-Swap automatisch beim Booten.
+#
+# Copyright (C) 2026 Meik Cierpka
+# Lizenz: GNU General Public License v3
+#
+# ============================================================================
+# FUER SCHUELER: Was ist ein Systemd-Service?
+# ============================================================================
+# Systemd ist der "Aufgabenmanager" von Linux. Services sind Programme,
+# die automatisch beim Hochfahren gestartet werden.
+#
+# Dieser Service:
+# 1. Startet ZRAM frueh beim Booten (Before=swap.target)
+# 2. Bleibt "aktiv" damit systemd weiss, dass ZRAM laeuft
+# 3. Stoppt ZRAM sauber beim Herunterfahren
+#
+# Status pruefen: systemctl status mci-zram
+# ============================================================================
+
+[Unit]
+Description=MCI Coaching OS - ZRAM Swap
+Documentation=man:zram(4) https://www.kernel.org/doc/Documentation/blockdev/zram.txt
+
+# Startreihenfolge: Nach lokalem Dateisystem, vor Swap
+DefaultDependencies=no
+After=local-fs.target
+After=modprobe@zram.service
+Before=swap.target
+
+# Nicht bei Shutdown starten
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+
+# ZRAM starten
+ExecStart=/usr/local/bin/mci-zram-setup start
+
+# ZRAM stoppen (beim Herunterfahren)
+ExecStop=/usr/local/bin/mci-zram-setup stop
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+# Sehr frueh starten (vor den meisten anderen Services)
+WantedBy=sysinit.target
