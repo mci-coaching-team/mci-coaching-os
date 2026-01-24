@@ -425,17 +425,22 @@ export default {
       fetch(`${this.backendBaseUrl}/install`, {"method": "POST", "body": data})
         .then(response => {
           if(!response.ok) {
-            throw Error(response.statusText);
+            // Fehlertext vom Server lesen
+            return response.text().then(text => {
+              throw new Error(text || response.statusText);
+            });
           }
           return response.json();
         })
         .then(result => {
           console.debug(result);
           this.finished = false;
+          this.error_message = ""; // Fehler zurücksetzen bei Erfolg
         })
         .catch(error => {
           this.running = false;
-          throw Error(error);
+          this.error_message = `Installationsfehler: ${error.message}`;
+          console.error("Installation fehlgeschlagen:", error);
         });
     },
 
@@ -469,9 +474,11 @@ export default {
           this.overall_status = "";
           this.finished = false;
           this.running = false;
+          this.error_message = ""; // Fehler zurücksetzen
         })
         .catch(error => {
-          throw Error(error);
+          this.error_message = `Fehler beim Stoppen: ${error.message}`;
+          console.error("Clear fehlgeschlagen:", error);
         });
     },
 
@@ -482,12 +489,16 @@ export default {
       return fetch(url.href)
         .then(response => {
           if(!response.ok) {
-            throw Error(response.statusText);
+            return response.text().then(text => {
+              throw new Error(text || response.statusText);
+            });
           }
           return response.json();
         })
         .catch(error => {
-          throw Error(error);
+          // Fehler weitergeben, aber mit besserem Kontext
+          const errorMessage = error.message || 'Unbekannter Fehler';
+          throw new Error(errorMessage);
         });
     },
   }
@@ -534,7 +545,10 @@ export default {
   <main>
     <form>
       <!-- Fehlermeldung anzeigen (falls vorhanden) -->
-      <div class="red">{{error_message}}</div>
+      <!-- ACCESSIBILITY: role="alert" sorgt dafür, dass Screen Reader die Meldung vorlesen -->
+      <div v-if="error_message" class="error-message" role="alert" aria-live="assertive">
+        <strong>Fehler:</strong> {{error_message}}
+      </div>
 
       <!-- ================================================================
            ZIELGERÄT AUSWÄHLEN
@@ -596,8 +610,11 @@ export default {
         <label for="USERNAME">Benutzername (nur Kleinbuchstaben)</label>
         <input type="text" id="USERNAME" v-model="installer.USERNAME"
                :disabled="running" placeholder="z.B. max"
-               :class="{'invalid': installer.USERNAME && !isUsernameValid}">
-        <span v-if="installer.USERNAME && !isUsernameValid" class="validation-hint">
+               :class="{'invalid': installer.USERNAME && !isUsernameValid}"
+               :aria-invalid="installer.USERNAME && !isUsernameValid"
+               aria-describedby="username-hint">
+        <span id="username-hint" v-if="installer.USERNAME && !isUsernameValid"
+              class="validation-hint" role="alert">
           Nur Kleinbuchstaben, Zahlen und Unterstrich erlaubt
         </span>
 
@@ -617,8 +634,11 @@ export default {
         <label for="HOSTNAME">Computername (Hostname)</label>
         <input type="text" id="HOSTNAME" v-model="installer.HOSTNAME"
                :disabled="running" placeholder="z.B. mci-pc-01"
-               :class="{'invalid': installer.HOSTNAME && !isHostnameValid}">
-        <span v-if="installer.HOSTNAME && !isHostnameValid" class="validation-hint">
+               :class="{'invalid': installer.HOSTNAME && !isHostnameValid}"
+               :aria-invalid="installer.HOSTNAME && !isHostnameValid"
+               aria-describedby="hostname-hint">
+        <span id="hostname-hint" v-if="installer.HOSTNAME && !isHostnameValid"
+              class="validation-hint" role="alert">
           Nur Buchstaben, Zahlen und Bindestriche erlaubt
         </span>
 
@@ -809,6 +829,16 @@ a, .green {
 
 .red {
   color: #cd130f;
+}
+
+/* Fehlermeldungen (mit besserer Sichtbarkeit für Accessibility) */
+.error-message {
+  background-color: #fde8e8;
+  border: 1px solid #cd130f;
+  border-radius: 4px;
+  color: #cd130f;
+  padding: 0.75em;
+  margin-bottom: 1em;
 }
 
 /* ========================================================================
