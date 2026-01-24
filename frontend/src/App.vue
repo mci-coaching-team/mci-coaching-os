@@ -99,6 +99,7 @@ export default {
 
         // Software-Optionen
         NVIDIA_PACKAGE: " ",
+        ENABLE_CUDA: false,     // CUDA für KI/ML-Anwendungen
         ENABLE_POPCON: false,   // DSGVO: Standardmäßig aus
         ENABLE_FLATHUB: true,
 
@@ -634,6 +635,14 @@ export default {
                class="inline mt-3" :disabled="!has_nvidia || running">
         <label for="WANT_NVIDIA" class="inline mt-3">
           Proprietären NVIDIA-Grafiktreiber installieren
+        </label>
+
+        <!-- CUDA Toolkit für KI/ML -->
+        <br>
+        <input type="checkbox" v-model="installer.ENABLE_CUDA" id="ENABLE_CUDA"
+               class="inline mt-3 ml-4" :disabled="!want_nvidia || running">
+        <label for="ENABLE_CUDA" class="inline mt-3">
+          CUDA Toolkit installieren (PyTorch, Jupyter für KI/ML-Anwendungen)
         </label>
 
         <!-- Flatpak/Flathub -->

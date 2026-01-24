@@ -104,6 +104,7 @@ var allowedEnvVars = map[string]bool{
 
 	// Software-Optionen
 	"NVIDIA_PACKAGE": true,
+	"ENABLE_CUDA":    true,
 	"ENABLE_POPCON":  true,
 	"ENABLE_FLATHUB": true,
 

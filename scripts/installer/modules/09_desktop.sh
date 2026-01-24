@@ -128,6 +128,111 @@ EOF
     export kernel_params
 
     success "NVIDIA-Treiber installiert"
+
+    # CUDA installieren falls gewünscht
+    if [ "${ENABLE_CUDA}" == "true" ]; then
+        install_cuda_toolkit
+    fi
+}
+
+# ============================================================================
+# CUDA TOOLKIT INSTALLIEREN
+# ============================================================================
+# CUDA ermöglicht GPU-beschleunigte Berechnungen für:
+# - Künstliche Intelligenz / Machine Learning (PyTorch, TensorFlow)
+# - Wissenschaftliche Berechnungen
+# - Bild- und Videobearbeitung
+#
+# FÜR SCHÜLER: Was ist CUDA?
+# ============================================================================
+# CUDA ist eine Technologie von NVIDIA, die es ermöglicht, die Grafikkarte
+# nicht nur für Spiele zu nutzen, sondern auch für Berechnungen.
+#
+# Eine GPU hat tausende kleine Rechenkerne, die parallel arbeiten.
+# Das macht sie ideal für:
+#   - KI-Training (z.B. ChatGPT wurde mit GPUs trainiert)
+#   - Bildverarbeitung
+#   - Simulationen
+#
+# Beispiel:
+#   CPU: Berechnet eine Aufgabe nach der anderen (schnell, aber einzeln)
+#   GPU: Berechnet tausende Aufgaben gleichzeitig (langsamer, aber parallel)
+# ============================================================================
+
+install_cuda_toolkit() {
+    notify "Installiere NVIDIA CUDA Toolkit für KI-Anwendungen..."
+
+    # Erklärung im Anfängermodus
+    if declare -f show_student_box &>/dev/null; then
+        show_student_box "Was ist CUDA?" \
+"CUDA ermöglicht es, die Grafikkarte für Berechnungen zu nutzen:
+
+  ┌─────────────────────────────────────────────────────────────┐
+  │  Anwendungsbereich         │  Beispiele                     │
+  ├────────────────────────────┼────────────────────────────────┤
+  │  Künstliche Intelligenz    │  PyTorch, TensorFlow           │
+  │  Maschinelles Lernen       │  Stable Diffusion, LLMs        │
+  │  Wissenschaft              │  Simulationen, Analysen        │
+  │  Kreativ-Software          │  Blender, DaVinci Resolve      │
+  └────────────────────────────┴────────────────────────────────┘
+
+Nach der Installation kannst du mit Python und PyTorch
+eigene KI-Modelle trainieren!"
+    fi
+
+    # CUDA Toolkit und Entwicklungs-Tools installieren
+    # nvidia-cuda-toolkit: CUDA Compiler (nvcc) und Runtime
+    # nvidia-cuda-dev: Header-Dateien für Entwicklung
+    # python3-pycuda: Python-Bindings für CUDA
+    chroot ${target}/ apt install -y \
+        nvidia-cuda-toolkit \
+        nvidia-cuda-dev
+
+    # Python ML-Bibliotheken mit CUDA-Unterstützung
+    # Diese werden über pip installiert für aktuelle Versionen
+    cat <<'EOF' > ${target}/tmp/install_ml_libs.sh
+#!/bin/bash
+set -e
+
+# PyTorch mit CUDA-Unterstützung installieren (für alle Benutzer)
+pip3 install --break-system-packages \
+    torch \
+    torchvision \
+    torchaudio \
+    numpy \
+    pandas \
+    matplotlib \
+    jupyter
+
+echo "PyTorch und Jupyter Notebook installiert"
+EOF
+
+    chroot ${target}/ bash /tmp/install_ml_libs.sh
+    rm -f ${target}/tmp/install_ml_libs.sh
+
+    # CUDA-Umgebungsvariablen setzen
+    cat <<'EOF' > ${target}/etc/profile.d/cuda.sh
+# CUDA Umgebungsvariablen
+export PATH="/usr/local/cuda/bin:$PATH"
+export LD_LIBRARY_PATH="/usr/local/cuda/lib64:$LD_LIBRARY_PATH"
+EOF
+
+    success "CUDA Toolkit und ML-Bibliotheken installiert"
+    echo ""
+    echo "  Installierte Pakete:"
+    echo "  ─────────────────────────────────────────"
+    echo "  • NVIDIA CUDA Toolkit (nvcc Compiler)"
+    echo "  • PyTorch mit CUDA-Unterstützung"
+    echo "  • Jupyter Notebook für interaktives Arbeiten"
+    echo "  • NumPy, Pandas, Matplotlib für Datenanalyse"
+    echo ""
+    echo "  Erste Schritte:"
+    echo "  ─────────────────────────────────────────"
+    echo "  1. Terminal öffnen"
+    echo "  2. 'jupyter notebook' starten"
+    echo "  3. Neues Python-Notebook erstellen"
+    echo "  4. import torch; print(torch.cuda.is_available())"
+    echo ""
 }
 
 # ============================================================================
@@ -149,8 +254,12 @@ show_desktop_info() {
         echo "                  Zusätzliche Apps via 'Discover' installieren"
     fi
     echo ""
-    if [ ! -z "${NVIDIA_PACKAGE}" ]; then
+    if [ -n "${NVIDIA_PACKAGE}" ]; then
         echo "Grafiktreiber:    ${NVIDIA_PACKAGE}"
+        if [ "${ENABLE_CUDA}" == "true" ]; then
+            echo "CUDA Toolkit:     Aktiviert (für KI/ML-Anwendungen)"
+            echo "                  PyTorch, Jupyter Notebook installiert"
+        fi
     fi
     echo ""
 }
