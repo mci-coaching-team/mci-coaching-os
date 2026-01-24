@@ -7,7 +7,7 @@
 # Dieses Modul installiert Software und Materialien für den Informatik-
 # unterricht. Es enthält Programmiersprachen, Datenbank-Tools und mehr.
 #
-# Copyright (C) 2025 Meik Cierpka
+# Copyright (C) 2026 Meik Cierpka
 # Lizenz: GNU General Public License v3
 #
 # ============================================================================
@@ -18,13 +18,17 @@
 # ┌─────────────────────────────────────────────────────────────┐
 # │                    INSTALLIERTE SOFTWARE                    │
 # ├─────────────────────────────────────────────────────────────┤
-# │  Programmierung  │  Python, IDLE, Geany                    │
-# │  Datenbanken     │  SQLite, DB Browser for SQLite          │
-# │  Office          │  LibreOffice (Writer, Calc, Impress)    │
-# │  Grafik          │  GIMP, Inkscape                         │
-# │  Terminal        │  htop, tree, nano, curl                 │
-# │  Mathe/Natur     │  Kalzium (Periodensystem)               │
+# │  Programmierung  │  Python, IDLE (apt)                     │
+# │  Datenbanken     │  SQLite (apt), DB Browser (Flatpak)     │
+# │  Office          │  LibreOffice (Flatpak)                  │
+# │  Grafik          │  GIMP, Inkscape (Flatpak)               │
+# │  Entwicklung     │  Geany (Flatpak)                        │
+# │  Terminal        │  htop, tree, nano, curl, git (apt)      │
+# │  Mathe/Natur     │  Kalzium (Flatpak)                      │
 # └─────────────────────────────────────────────────────────────┘
+#
+# Flatpak-Apps werden beim ersten Boot automatisch installiert.
+# Vorteile: Aktuellere Versionen, bessere Isolation, einfache Updates.
 #
 # Die Lerneinheiten findest du unter:
 #   /usr/share/mci-coaching-os/lerneinheiten/
@@ -37,6 +41,11 @@
 #   - Datenbanken (SQL)
 #   - Netzwerke
 # ============================================================================
+
+# Flatpak-Hilfsfunktionen laden
+SCRIPT_DIR="$(dirname "${BASH_SOURCE[0]}")"
+# shellcheck source=../../lib/flatpak.sh
+source "${SCRIPT_DIR}/../../lib/flatpak.sh" 2>/dev/null || true
 
 # Dieses Modul benötigt folgende Variablen:
 # - target: Mount-Punkt für das neue System
@@ -51,7 +60,7 @@ install_education_packages() {
         return 0
     fi
 
-    notify "Installiere Bildungspakete..."
+    notify "Installiere Bildungspakete (System-Pakete via apt)..."
 
     cat <<'EOF' > ${target}/tmp/run_education.sh
 #!/bin/bash
@@ -59,7 +68,7 @@ set -e
 export DEBIAN_FRONTEND=noninteractive
 
 # ============================================================================
-# PROGRAMMIERUNG
+# PROGRAMMIERUNG (apt - benötigt System-Integration)
 # ============================================================================
 # Python ist die beliebteste Einsteiger-Programmiersprache
 
@@ -67,48 +76,44 @@ export DEBIAN_FRONTEND=noninteractive
 apt install -y python3 python3-pip python3-venv
 
 # IDLE: Python-IDE für Anfänger (mit dem Turtle-Modul!)
+# Bleibt apt wegen Turtle-Grafik und System-Integration
 apt install -y idle
 
-# Geany: Leichtgewichtiger Code-Editor für viele Sprachen
-apt install -y geany
-
 # ============================================================================
-# DATENBANKEN
+# DATENBANKEN (apt - Kommandozeile)
 # ============================================================================
 # SQLite ist perfekt zum Lernen - keine Server-Einrichtung nötig
 
-# SQLite Kommandozeilen-Tool
+# SQLite Kommandozeilen-Tool (apt für Terminal-Integration)
 apt install -y sqlite3
 
-# Grafische Oberfläche für SQLite
-apt install -y sqlitebrowser || true
+# DB Browser for SQLite → Flatpak (io.github.sqlitebrowser.sqlitebrowser)
 
 # ============================================================================
 # OFFICE & PRODUKTIVITÄT
 # ============================================================================
-# LibreOffice mit deutschen Sprachpaketen
-
-apt install -y libreoffice libreoffice-l10n-de libreoffice-help-de
+# LibreOffice → Flatpak (org.libreoffice.LibreOffice)
+# Vorteile: Aktuellste Version, bessere Schriftarten-Unterstützung
 
 # ============================================================================
 # BILDBEARBEITUNG
 # ============================================================================
+# GIMP → Flatpak (org.gimp.GIMP)
+# Inkscape → Flatpak (org.inkscape.Inkscape)
+# Vorteile: Aktuelle Plugins, neueste Features
 
-# GIMP: Bildbearbeitung (wie Photoshop, aber kostenlos)
-apt install -y gimp || true
-
-# Inkscape: Vektorgrafik (wie Illustrator, aber kostenlos)
-apt install -y inkscape || true
+# ============================================================================
+# ENTWICKLUNG
+# ============================================================================
+# Geany → Flatpak (org.geany.Geany)
 
 # ============================================================================
 # MATHEMATIK & NATURWISSENSCHAFTEN
 # ============================================================================
-
-# Kalzium: Interaktives Periodensystem
-apt install -y kalzium || true
+# Kalzium → Flatpak (org.kde.kalzium)
 
 # ============================================================================
-# TERMINAL-WERKZEUGE
+# TERMINAL-WERKZEUGE (apt - System-Integration erforderlich)
 # ============================================================================
 # Diese Tools helfen beim Lernen von Linux-Befehlen
 
@@ -135,7 +140,133 @@ EOF
     chroot ${target}/ bash /tmp/run_education.sh || true
     rm -f ${target}/tmp/run_education.sh
 
-    success "Bildungspakete installiert"
+    success "System-Pakete installiert"
+}
+
+# ============================================================================
+# FLATPAK-ANWENDUNGEN KONFIGURIEREN
+# ============================================================================
+# Diese Anwendungen werden beim ersten Boot automatisch installiert.
+# Vorteile von Flatpak:
+# - Immer aktuelle Versionen
+# - Bessere Sandbox-Isolation
+# - Einfache Updates über Discover
+
+setup_education_flatpaks() {
+    if [ "${ENABLE_LEARNING_UNITS}" != "true" ]; then
+        return 0
+    fi
+
+    notify "Konfiguriere Flatpak-Anwendungen für ersten Boot..."
+
+    # Liste der Bildungs-Flatpaks
+    local flatpak_ids=(
+        "org.libreoffice.LibreOffice"        # Office-Suite
+        "org.gimp.GIMP"                       # Bildbearbeitung
+        "org.inkscape.Inkscape"               # Vektorgrafik
+        "org.geany.Geany"                     # Code-Editor
+        "io.github.sqlitebrowser.sqlitebrowser"  # Datenbank-GUI
+        "org.kde.kalzium"                     # Periodensystem
+    )
+
+    # First-Boot-Skript erstellen (aus lib/flatpak.sh)
+    if declare -f create_flatpak_firstboot_script &>/dev/null; then
+        create_flatpak_firstboot_script "$target" "${flatpak_ids[@]}"
+    else
+        # Fallback: Manuelles Skript erstellen
+        create_education_flatpak_script "${flatpak_ids[@]}"
+    fi
+
+    success "Flatpak-Installation für ersten Boot konfiguriert"
+}
+
+# Fallback-Funktion falls lib/flatpak.sh nicht geladen wurde
+create_education_flatpak_script() {
+    local flatpak_ids=("$@")
+
+    # Systemd-Service für First-Boot
+    cat <<'EOF' > "${target}/etc/systemd/system/mci-flatpak-education.service"
+[Unit]
+Description=MCI Coaching OS - Bildungs-Flatpaks installieren
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=!/var/lib/mci-flatpak-education-done
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/mci-flatpak-education.sh
+ExecStartPost=/usr/bin/touch /var/lib/mci-flatpak-education-done
+RemainAfterExit=yes
+TimeoutStartSec=600
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+    # Installations-Skript erstellen
+    cat > "${target}/usr/local/bin/mci-flatpak-education.sh" <<'SCRIPT'
+#!/bin/bash
+# MCI Coaching OS - Bildungs-Flatpaks automatisch installieren
+# Wird beim ersten Boot ausgeführt
+
+set -e
+
+echo "========================================"
+echo "MCI Coaching OS - Flatpak Bildungssoftware"
+echo "========================================"
+
+# Warten auf stabiles Netzwerk
+for i in {1..30}; do
+    if ping -c 1 flathub.org &>/dev/null; then
+        break
+    fi
+    echo "Warte auf Netzwerk... ($i/30)"
+    sleep 2
+done
+
+# Flathub hinzufügen falls nicht vorhanden
+if ! flatpak remote-list | grep -q flathub; then
+    echo "Füge Flathub Repository hinzu..."
+    flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+fi
+
+# Flatpak-Anwendungen installieren
+SCRIPT
+
+    # Flatpak-IDs zum Skript hinzufügen
+    echo "FLATPAKS=(" >> "${target}/usr/local/bin/mci-flatpak-education.sh"
+    for id in "${flatpak_ids[@]}"; do
+        echo "    \"$id\"" >> "${target}/usr/local/bin/mci-flatpak-education.sh"
+    done
+    echo ")" >> "${target}/usr/local/bin/mci-flatpak-education.sh"
+
+    cat >> "${target}/usr/local/bin/mci-flatpak-education.sh" <<'SCRIPT'
+
+echo ""
+echo "Installiere ${#FLATPAKS[@]} Flatpak-Anwendungen..."
+echo ""
+
+for app in "${FLATPAKS[@]}"; do
+    echo "→ Installiere: $app"
+    if flatpak install -y --noninteractive flathub "$app"; then
+        echo "  ✓ Erfolgreich"
+    else
+        echo "  ✗ Fehlgeschlagen (wird übersprungen)"
+    fi
+done
+
+echo ""
+echo "========================================"
+echo "Flatpak-Installation abgeschlossen!"
+echo "========================================"
+SCRIPT
+
+    chmod +x "${target}/usr/local/bin/mci-flatpak-education.sh"
+
+    # Service aktivieren
+    chroot "${target}/" systemctl enable mci-flatpak-education.service 2>/dev/null || true
 }
 
 # ============================================================================
@@ -210,21 +341,25 @@ show_education_info() {
     echo "║                   BILDUNGS-ÜBERSICHT                           ║"
     echo "╚════════════════════════════════════════════════════════════════╝"
     echo ""
-    echo "Installierte Bildungssoftware:"
-    echo "  - Python 3 mit IDLE"
-    echo "  - Geany (Code-Editor)"
-    echo "  - SQLite + DB Browser"
-    echo "  - LibreOffice (komplett)"
-    echo "  - GIMP & Inkscape"
+    echo "System-Pakete (apt - sofort verfügbar):"
+    echo "  • Python 3 mit IDLE und pip"
+    echo "  • SQLite (Kommandozeile)"
+    echo "  • Terminal-Tools: htop, tree, nano, curl, git"
+    echo ""
+    echo "Flatpak-Anwendungen (beim ersten Boot installiert):"
+    echo "  • LibreOffice - Komplettes Office-Paket"
+    echo "  • GIMP - Professionelle Bildbearbeitung"
+    echo "  • Inkscape - Vektorgrafik-Editor"
+    echo "  • Geany - Leichtgewichtiger Code-Editor"
+    echo "  • DB Browser for SQLite - Datenbank-GUI"
+    echo "  • Kalzium - Interaktives Periodensystem"
     echo ""
     echo "Lerneinheiten:"
     echo "  Pfad: /usr/share/mci-coaching-os/lerneinheiten/"
     echo "  Desktop-Verknüpfung: 'MCI Lerneinheiten'"
     echo ""
-    echo "Erste Schritte nach dem Login:"
-    echo "  1. Öffne 'MCI Lerneinheiten' auf dem Desktop"
-    echo "  2. Starte mit '01-linux-grundlagen'"
-    echo "  3. Probiere IDLE für Python aus"
+    echo "Hinweis: Flatpak-Apps werden beim ersten Start automatisch"
+    echo "         installiert (Internetverbindung erforderlich)."
     echo ""
 }
 
@@ -239,7 +374,8 @@ install_education() {
     echo "╚════════════════════════════════════════════════════════════════╝"
     echo ""
 
-    install_education_packages
+    install_education_packages      # System-Pakete (apt)
+    setup_education_flatpaks        # Flatpak-Apps (First-Boot)
     copy_learning_units
     create_desktop_shortcut
     show_education_info

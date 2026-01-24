@@ -111,21 +111,19 @@ Oder klicke auf das Desktop-Symbol "MCI Lerneinheiten".
 
 ### Vorinstallierte Software
 
-**Programmierung:**
-- Python 3 + IDLE
-- Geany (Editor)
+**Flatpak-Anwendungen** (beim ersten Boot installiert):
+- Firefox - Webbrowser
+- LibreOffice - Office-Suite (deutsch)
+- GIMP, Inkscape - Grafik & Design
+- Geany - Code-Editor
+- DB Browser for SQLite - Datenbank-GUI
+- Kalzium - Periodensystem
+- Okular - PDF-Viewer (optional)
 
-**Office:**
-- LibreOffice (deutsch)
-
-**Grafik:**
-- GIMP, Inkscape
-
-**Datenbanken:**
-- SQLite + DB Browser
-
-**System:**
-- htop, tree, curl, nano
+**System-Pakete** (via apt):
+- Python 3 + IDLE + pip
+- SQLite (Kommandozeile)
+- htop, tree, curl, nano, git
 
 ### Partitionierung
 

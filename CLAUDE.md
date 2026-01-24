@@ -190,7 +190,10 @@ ENABLE_POPCON=false              # Keine Telemetrie
 
 # Bildung
 ENABLE_LEARNING_UNITS=true       # Lerneinheiten installieren
+
+# Flatpak (für aktuelle Software-Versionen)
 ENABLE_FLATHUB=true              # App-Store aktivieren
+ENABLE_KDE_FLATPAKS=true         # Optionale KDE-Apps als Flatpak
 
 # Automatische Installation
 AUTO_INSTALL=true                # Für unbeaufsichtigte Installation
@@ -239,6 +242,32 @@ truncate -s +500M mci-coaching-os*.img
 | **KDE Plasma 6** | GNOME | Bildungsfreundlich, anpassbar, Wayland |
 | **Go + Chi** | Node.js | Statisch kompiliert, Thread-safe, kleine Binary |
 | **Vue 3 + Vite** | React | Einfacher für Einsteiger, schnelles HMR |
+| **Flatpak** | apt-Pakete | Aktuellere Versionen, Sandbox-Isolation, First-Boot-Installation |
+
+### Flatpak-Strategie
+
+Software wird bevorzugt über Flatpak installiert, wenn möglich:
+
+| Kategorie | Flatpak | apt (System) |
+|-----------|---------|--------------|
+| **Browser** | Firefox | - |
+| **Office** | LibreOffice | - |
+| **Grafik** | GIMP, Inkscape | - |
+| **Editor** | Geany | - |
+| **Datenbank** | DB Browser SQLite | sqlite3 (CLI) |
+| **Bildung** | Kalzium | - |
+| **KDE-Apps** | Okular (optional) | task-kde-desktop |
+| **Python** | - | python3, idle, pip |
+| **Terminal** | - | htop, tree, nano, curl, git |
+
+**Begründung:**
+- Aktuellere Versionen als in Debian-Repos
+- Bessere Sandbox-Isolation (mehr Sicherheit)
+- Unabhängig von System-Updates
+- Einfache Updates über Discover App-Store
+
+**Implementation:** Flatpaks werden beim ersten Boot über systemd-Services installiert
+(siehe `scripts/lib/flatpak.sh` und `mci-flatpak-*.service`).
 
 ### Sicherheitsfeatures
 
@@ -277,7 +306,9 @@ mci-coaching-os/
 ├── scripts/
 │   ├── installer/modules/          # Modulare Installer-Skripte
 │   ├── image-builder/modules/      # Modulare Build-Skripte
-│   ├── lib/common.sh               # Gemeinsame Funktionen
+│   ├── lib/
+│   │   ├── common.sh               # Gemeinsame Funktionen
+│   │   └── flatpak.sh              # Flatpak-Hilfsfunktionen
 │   └── shellcheck-all.sh           # Skript-Validierung
 ├── installer-files/                # Dateien für das Image
 │   ├── boot/efi/installer.ini      # Konfiguration

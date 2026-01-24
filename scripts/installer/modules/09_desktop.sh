@@ -7,7 +7,7 @@
 # Dieses Modul installiert KDE Plasma 6 als Desktop-Umgebung.
 # KDE bietet eine moderne, anpassbare Oberfläche für den Bildungsbereich.
 #
-# Copyright (C) 2025 Meik Cierpka
+# Copyright (C) 2026 Meik Cierpka
 # Lizenz: GNU General Public License v3
 #
 # ============================================================================
@@ -36,10 +36,36 @@
 # - Hochgradig anpassbar
 # - Wayland-Unterstützung für bessere Grafik
 # - Viele integrierte Programme
+#
 # ============================================================================
+# FLATPAK-STRATEGIE
+# ============================================================================
+# Browser und optionale KDE-Apps werden über Flatpak installiert:
+#
+# ┌─────────────────────────────────────────────────────────────┐
+# │  App             │  Flatpak-ID                │  Kategorie  │
+# ├──────────────────┼────────────────────────────┼─────────────┤
+# │  Firefox         │  org.mozilla.firefox       │  Browser    │
+# │  Okular          │  org.kde.okular            │  PDF-Viewer │
+# │  Gwenview        │  org.kde.gwenview          │  Bilder     │
+# │  Kate            │  org.kde.kate              │  Editor     │
+# │  Ark             │  org.kde.ark               │  Archive    │
+# └──────────────────┴────────────────────────────┴─────────────┘
+#
+# Vorteile:
+# - Aktuellere Versionen als in Debian-Repos
+# - Sandbox-Isolation für bessere Sicherheit
+# - Unabhängig von System-Updates
+# ============================================================================
+
+# Flatpak-Hilfsfunktionen laden
+SCRIPT_DIR="$(dirname "${BASH_SOURCE[0]}")"
+# shellcheck source=../../lib/flatpak.sh
+source "${SCRIPT_DIR}/../../lib/flatpak.sh" 2>/dev/null || true
 
 # Dieses Modul benötigt folgende Variablen:
 # - target: Mount-Punkt für das neue System
+# - ENABLE_FLATHUB: true/false
 
 # ============================================================================
 # KDE PLASMA INSTALLIEREN
@@ -98,6 +124,140 @@ EOF
     rm -f ${target}/tmp/run_flatpak.sh
 
     success "Flatpak und Flathub aktiviert"
+}
+
+# ============================================================================
+# DESKTOP-FLATPAKS KONFIGURIEREN (Firefox + optionale KDE-Apps)
+# ============================================================================
+# Diese Anwendungen werden beim ersten Boot automatisch installiert.
+#
+# FÜR SCHÜLER: Warum Firefox als Flatpak?
+# ============================================================================
+# Firefox aus Flatpak hat mehrere Vorteile:
+# - Immer die neueste Version (Debian-Repos hinken hinterher)
+# - Bessere Sandbox-Isolation (mehr Sicherheit)
+# - Aktuellere Codec-Unterstützung für Videos
+# - Unabhängig von Debian-Updates
+# ============================================================================
+
+setup_desktop_flatpaks() {
+    if [ "${ENABLE_FLATHUB}" != "true" ]; then
+        return 0
+    fi
+
+    notify "Konfiguriere Desktop-Flatpaks für ersten Boot..."
+
+    # Liste der Desktop-Flatpaks
+    local flatpak_ids=(
+        "org.mozilla.firefox"         # Browser (essentiell)
+    )
+
+    # Optionale KDE-Apps hinzufügen falls gewünscht
+    # Diese ergänzen task-kde-desktop mit aktuelleren Versionen
+    if [ "${ENABLE_KDE_FLATPAKS:-true}" == "true" ]; then
+        flatpak_ids+=(
+            "org.kde.okular"          # PDF-Viewer
+        )
+    fi
+
+    # First-Boot-Skript erstellen (aus lib/flatpak.sh)
+    if declare -f create_flatpak_firstboot_script &>/dev/null; then
+        create_flatpak_firstboot_script "$target" "${flatpak_ids[@]}"
+    else
+        # Fallback: Manuelles Skript erstellen
+        create_desktop_flatpak_script "${flatpak_ids[@]}"
+    fi
+
+    success "Desktop-Flatpaks für ersten Boot konfiguriert"
+}
+
+# Fallback-Funktion falls lib/flatpak.sh nicht geladen wurde
+create_desktop_flatpak_script() {
+    local flatpak_ids=("$@")
+
+    # Systemd-Service für First-Boot
+    cat <<'EOF' > "${target}/etc/systemd/system/mci-flatpak-desktop.service"
+[Unit]
+Description=MCI Coaching OS - Desktop-Flatpaks installieren (Firefox, KDE-Apps)
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=!/var/lib/mci-flatpak-desktop-done
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/mci-flatpak-desktop.sh
+ExecStartPost=/usr/bin/touch /var/lib/mci-flatpak-desktop-done
+RemainAfterExit=yes
+TimeoutStartSec=600
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+    # Installations-Skript erstellen
+    cat > "${target}/usr/local/bin/mci-flatpak-desktop.sh" <<'SCRIPT'
+#!/bin/bash
+# MCI Coaching OS - Desktop-Flatpaks automatisch installieren
+# Wird beim ersten Boot ausgeführt
+
+set -e
+
+echo "========================================"
+echo "MCI Coaching OS - Flatpak Desktop-Apps"
+echo "========================================"
+
+# Warten auf stabiles Netzwerk
+for i in {1..30}; do
+    if ping -c 1 flathub.org &>/dev/null; then
+        break
+    fi
+    echo "Warte auf Netzwerk... ($i/30)"
+    sleep 2
+done
+
+# Flathub hinzufügen falls nicht vorhanden
+if ! flatpak remote-list | grep -q flathub; then
+    echo "Füge Flathub Repository hinzu..."
+    flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+fi
+
+# Flatpak-Anwendungen installieren
+SCRIPT
+
+    # Flatpak-IDs zum Skript hinzufügen
+    echo "FLATPAKS=(" >> "${target}/usr/local/bin/mci-flatpak-desktop.sh"
+    for id in "${flatpak_ids[@]}"; do
+        echo "    \"$id\"" >> "${target}/usr/local/bin/mci-flatpak-desktop.sh"
+    done
+    echo ")" >> "${target}/usr/local/bin/mci-flatpak-desktop.sh"
+
+    cat >> "${target}/usr/local/bin/mci-flatpak-desktop.sh" <<'SCRIPT'
+
+echo ""
+echo "Installiere ${#FLATPAKS[@]} Desktop-Flatpaks..."
+echo ""
+
+for app in "${FLATPAKS[@]}"; do
+    echo "→ Installiere: $app"
+    if flatpak install -y --noninteractive flathub "$app"; then
+        echo "  ✓ Erfolgreich"
+    else
+        echo "  ✗ Fehlgeschlagen (wird übersprungen)"
+    fi
+done
+
+echo ""
+echo "========================================"
+echo "Desktop-Flatpak-Installation abgeschlossen!"
+echo "========================================"
+SCRIPT
+
+    chmod +x "${target}/usr/local/bin/mci-flatpak-desktop.sh"
+
+    # Service aktivieren
+    chroot "${target}/" systemctl enable mci-flatpak-desktop.service 2>/dev/null || true
 }
 
 # ============================================================================
@@ -251,7 +411,14 @@ show_desktop_info() {
     echo ""
     if [ "${ENABLE_FLATHUB}" == "true" ]; then
         echo "Flatpak/Flathub:  Aktiviert"
-        echo "                  Zusätzliche Apps via 'Discover' installieren"
+        echo ""
+        echo "Desktop-Flatpaks (beim ersten Boot installiert):"
+        echo "  • Firefox - Sicherer Webbrowser (org.mozilla.firefox)"
+        if [ "${ENABLE_KDE_FLATPAKS:-true}" == "true" ]; then
+            echo "  • Okular - PDF-Viewer (org.kde.okular)"
+        fi
+        echo ""
+        echo "Hinweis: Weitere Apps kannst du über 'Discover' installieren"
     fi
     echo ""
     if [ -n "${NVIDIA_PACKAGE}" ]; then
@@ -276,7 +443,8 @@ install_desktop() {
     echo ""
 
     install_kde_plasma
-    setup_flatpak
+    setup_flatpak               # Flatpak-Infrastruktur einrichten
+    setup_desktop_flatpaks      # Firefox + KDE-Apps als Flatpak (First-Boot)
     install_nvidia_driver
     show_desktop_info
 
