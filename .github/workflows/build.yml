@@ -21,14 +21,14 @@ jobs:
     - name: Test
       run: |
         cd backend
-        go test -v
+        go test -v ./...
         
     - name: Build
       run: |
         cd backend
         export GOARCH=amd64
         export CGO_ENABLED=0
-        go build -v -ldflags="-s -w" -o opinionated-installer
+        go build -v -ldflags="-s -w" -o opinionated-installer ./cmd/installer/
 
     - name: 'Upload Artifact'
       uses: actions/upload-artifact@v4
