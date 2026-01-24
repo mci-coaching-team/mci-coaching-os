@@ -31,6 +31,7 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -300,6 +301,11 @@ func (c *Context) Install(w http.ResponseWriter, r *http.Request) {
 	}
 	slog.Info("DSGVO-Zustimmung erteilt")
 
+	// Audit-Log: DSGVO-Zustimmung
+	_ = c.WriteAuditLog("DSGVO_ACCEPTED", map[string]string{
+		"ip": r.RemoteAddr,
+	}, true)
+
 	// Parameter validieren und übernehmen
 	slog.Debug("Install-Button gedrückt")
 	for k, v := range r.Form {
@@ -359,6 +365,15 @@ func (c *Context) Install(w http.ResponseWriter, r *http.Request) {
 		slog.Debug("Formular-Wert", "key", k, "value", value)
 		c.SetParameter(k, value)
 	}
+
+	// Audit-Log: Installation gestartet
+	disk, _ := c.GetParameter("DISK")
+	username, _ := c.GetParameter("USERNAME")
+	_ = c.WriteAuditLog("INSTALL_START", map[string]string{
+		"disk":     disk,
+		"username": username,
+		"ip":       r.RemoteAddr,
+	}, true)
 
 	// Installation starten
 	c.DoRunInstall()
@@ -422,7 +437,7 @@ func (c *Context) DownloadLog(w http.ResponseWriter, _ *http.Request) {
 }
 
 // Clear stoppt die laufende Installation und löscht die Ausgabe
-func (c *Context) Clear(w http.ResponseWriter, _ *http.Request) {
+func (c *Context) Clear(w http.ResponseWriter, r *http.Request) {
 	cmd := c.GetRunningCmd()
 
 	if cmd == nil || cmd.Process == nil {
@@ -432,8 +447,19 @@ func (c *Context) Clear(w http.ResponseWriter, _ *http.Request) {
 	if cmd.ProcessState != nil {
 		// Bereits beendet - aufräumen (thread-sicher)
 		c.ClearRunningCmd()
+
+		// Audit-Log: Installation beendet
+		_ = c.WriteAuditLog("INSTALL_FINISHED", map[string]string{
+			"exit_code": strconv.Itoa(cmd.ProcessState.ExitCode()),
+			"ip":        r.RemoteAddr,
+		}, cmd.ProcessState.ExitCode() == 0)
 		return
 	}
+
+	// Audit-Log: Installation abgebrochen
+	_ = c.WriteAuditLog("INSTALL_CANCELLED", map[string]string{
+		"ip": r.RemoteAddr,
+	}, false)
 
 	err := cmd.Cancel()
 	if err != nil {

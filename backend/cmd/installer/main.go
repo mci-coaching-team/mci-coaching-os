@@ -80,7 +80,10 @@ func main() {
 			flag.Usage()
 			os.Exit(0)
 		}
-		tui.Run(tuiBaseUrlString)
+		if err := tui.Run(tuiBaseUrlString); err != nil {
+			fmt.Fprintf(os.Stderr, "TUI-Fehler: %v\n", err)
+			os.Exit(2)
+		}
 
 	case "backend":
 		// HTTP-Server starten

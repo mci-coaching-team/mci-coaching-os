@@ -101,3 +101,92 @@ jobs:
         cd frontend
         npm ci
         npm audit --audit-level=high || echo "::warning::npm audit found vulnerabilities"
+
+  # ============================================================================
+  # Go Vulnerability Check - Backend Security
+  # ============================================================================
+  # Prüft Go-Abhängigkeiten auf bekannte Sicherheitslücken.
+  # ============================================================================
+  go-security:
+    runs-on: ubuntu-latest
+    name: Go Security Check
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: '1.25.6'
+        cache-dependency-path: backend/go.sum
+
+    - name: Install govulncheck
+      run: go install golang.org/x/vuln/cmd/govulncheck@latest
+
+    - name: Run govulncheck
+      run: |
+        cd backend
+        govulncheck ./... || echo "::warning::govulncheck found vulnerabilities"
+
+  # ============================================================================
+  # Trivy Container Security Scanning
+  # ============================================================================
+  # FÜR SCHÜLER: Trivy scannt Container-Images auf Sicherheitslücken
+  # in Betriebssystem-Paketen und Anwendungsabhängigkeiten.
+  # ============================================================================
+  container-security:
+    runs-on: ubuntu-latest
+    name: Container Security Scan
+    needs: [build-backend]
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Podman
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y podman
+
+    - name: Build Backend Container
+      run: |
+        cd backend
+        podman build -t mci-backend:test -f Containerfile .
+
+    - name: Build Frontend Container
+      run: |
+        cd frontend
+        podman build -t mci-frontend:test -f Containerfile .
+
+    - name: Install Trivy
+      run: |
+        sudo apt-get install -y wget apt-transport-https gnupg lsb-release
+        wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key | sudo gpg --dearmor -o /usr/share/keyrings/trivy.gpg
+        echo "deb [signed-by=/usr/share/keyrings/trivy.gpg] https://aquasecurity.github.io/trivy-repo/deb $(lsb_release -sc) main" | sudo tee /etc/apt/sources.list.d/trivy.list
+        sudo apt-get update
+        sudo apt-get install -y trivy
+
+    - name: Scan Backend Container
+      run: |
+        trivy image --severity HIGH,CRITICAL --exit-code 0 mci-backend:test
+        # Exit-Code 0: Nur warnen, nicht fehlschlagen (für Anfang)
+        # Später auf --exit-code 1 ändern
+
+    - name: Scan Frontend Container
+      run: |
+        trivy image --severity HIGH,CRITICAL --exit-code 0 mci-frontend:test
+
+    - name: Generate Security Report
+      if: always()
+      run: |
+        echo "# Container Security Report" > security-report.md
+        echo "" >> security-report.md
+        echo "## Backend Container" >> security-report.md
+        trivy image --format table mci-backend:test >> security-report.md 2>&1 || true
+        echo "" >> security-report.md
+        echo "## Frontend Container" >> security-report.md
+        trivy image --format table mci-frontend:test >> security-report.md 2>&1 || true
+
+    - name: Upload Security Report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: security-report
+        path: security-report.md

@@ -27,8 +27,10 @@ Wichtige Konzepte:
 */
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/url"
 	"strconv"
 
@@ -39,29 +41,39 @@ import (
 	"github.com/r0b0/debian-installer/backend/internal/systemd"
 )
 
+// ErrInvalidURL wird zurückgegeben wenn die Backend-URL ungültig ist
+var ErrInvalidURL = errors.New("ungültige Backend-URL")
+
+// ErrBackendConnection wird zurückgegeben wenn keine Verbindung zum Backend möglich ist
+var ErrBackendConnection = errors.New("keine Verbindung zum Backend möglich")
+
 // Log schreibt eine formatierte Nachricht in das Log-Widget
 func Log(l io.Writer, format string, args ...any) {
 	_, _ = l.Write([]byte(fmt.Sprintf(format+"\n", args...)))
 }
 
 // Run startet die Terminal-Benutzeroberfläche
-func Run(baseUrlString *string) {
+// Gibt einen Fehler zurück, wenn die Initialisierung fehlschlägt
+func Run(baseUrlString *string) error {
 	// URL parsen und validieren
 	baseUrl, err := url.Parse(*baseUrlString)
 	if err != nil {
-		panic(fmt.Sprintf("Ungültige Backend-URL: %s", *baseUrlString))
+		slog.Error("Ungültige Backend-URL", "url", *baseUrlString, "error", err)
+		return fmt.Errorf("%w: %s", ErrInvalidURL, *baseUrlString)
 	}
 
 	// Verfügbare Festplatten vom Backend abrufen
 	devices, deviceNames, err := GetAvailableDrives(baseUrl)
 	if err != nil {
-		panic(fmt.Sprintf("Fehler beim Abrufen der Festplatten: %v", err))
+		slog.Error("Festplatten konnten nicht abgerufen werden", "error", err)
+		return fmt.Errorf("%w: Festplatten konnten nicht abgerufen werden: %v", ErrBackendConnection, err)
 	}
 
 	// Konfiguration vom Backend laden
 	m, err := LoginToBackend(baseUrl)
 	if err != nil {
-		panic(fmt.Sprintf("Fehler beim Laden der Konfiguration: %v", err))
+		slog.Error("Konfiguration konnte nicht geladen werden", "error", err)
+		return fmt.Errorf("%w: Konfiguration konnte nicht geladen werden: %v", ErrBackendConnection, err)
 	}
 
 	// MCI-Farbe (Blau) für die Titelleiste
@@ -251,6 +263,9 @@ func Run(baseUrlString *string) {
 
 	// TUI starten
 	if err := app.SetRoot(mainFlex, true).EnableMouse(true).SetFocus(mainFlex).Run(); err != nil {
-		panic(err)
+		slog.Error("TUI konnte nicht gestartet werden", "error", err)
+		return fmt.Errorf("TUI-Fehler: %w", err)
 	}
+
+	return nil
 }

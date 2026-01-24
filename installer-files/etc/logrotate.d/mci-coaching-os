@@ -1,0 +1,75 @@
+# =============================================================================
+# MCI COACHING OS - Log-Rotation Konfiguration
+# =============================================================================
+# Diese Datei konfiguriert die automatische Rotation der Installer-Logs.
+#
+# FÜR SCHÜLER: Was ist Log-Rotation?
+# Logs werden mit der Zeit sehr groß. Log-Rotation:
+# - Komprimiert alte Logs automatisch
+# - Löscht sehr alte Logs
+# - Verhindert, dass die Festplatte vollläuft
+#
+# Dokumentation: man logrotate
+# =============================================================================
+
+# Installer-Logs (Installations-Protokolle)
+/var/log/mci-installer/*.log {
+    # Rotation wöchentlich durchführen
+    weekly
+
+    # 4 alte Versionen behalten (= 1 Monat)
+    rotate 4
+
+    # Alte Logs komprimieren (spart Speicherplatz)
+    compress
+
+    # Erst beim nächsten Mal komprimieren (für laufende Prozesse)
+    delaycompress
+
+    # Kein Fehler wenn Log nicht existiert
+    missingok
+
+    # Nicht rotieren wenn Datei leer ist
+    notifempty
+
+    # Neue Datei mit diesen Rechten erstellen
+    # 0640 = Owner lesen+schreiben, Gruppe lesen, Andere nichts
+    create 0640 root adm
+
+    # Datum ans rotierte Log anhängen
+    dateext
+
+    # Datumsformat: YYYY-MM-DD
+    dateformat -%Y-%m-%d
+}
+
+# Audit-Logs (sicherheitsrelevante Aktionen)
+/var/log/mci-installer/audit.log {
+    # Monatliche Rotation (Audit-Logs länger aufbewahren)
+    monthly
+
+    # 12 alte Versionen behalten (= 1 Jahr)
+    # DSGVO: Audit-Logs sollten für Nachweiszwecke aufbewahrt werden
+    rotate 12
+
+    compress
+    delaycompress
+    missingok
+    notifempty
+
+    # Strengere Rechte für Audit-Logs
+    # 0600 = Nur Owner (root) kann lesen+schreiben
+    create 0600 root root
+
+    dateext
+    dateformat -%Y-%m-%d
+
+    # Vor Rotation: Sicherstellen dass keine Schreiboperationen laufen
+    sharedscripts
+
+    # Nach Rotation: Backend über neue Log-Datei informieren
+    # (optional, falls Backend HUP-Signal unterstützt)
+    # postrotate
+    #     systemctl reload mci-installer.service 2>/dev/null || true
+    # endscript
+}

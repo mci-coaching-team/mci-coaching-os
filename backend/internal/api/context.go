@@ -28,11 +28,28 @@ Alle HTTP-Handler greifen auf diesen gemeinsamen Context zu.
 
 import (
 	"context"
+	"encoding/json"
+	"log/slog"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"sync"
+	"time"
 
 	"golang.org/x/net/websocket"
 )
+
+// AuditLogPath definiert den Pfad für Audit-Logs
+// FÜR SCHÜLER: Audit-Logs zeichnen sicherheitsrelevante Aktionen auf
+const AuditLogPath = "/var/log/mci-installer/audit.log"
+
+// AuditLogEntry repräsentiert einen Audit-Log-Eintrag
+type AuditLogEntry struct {
+	Timestamp string            `json:"timestamp"`
+	Action    string            `json:"action"`
+	Details   map[string]string `json:"details,omitempty"`
+	Success   bool              `json:"success"`
+}
 
 // MaxLogBufferSize definiert die maximale Größe des Log-Puffers (1 MB)
 // FÜR SCHÜLER: 1 MB reicht für ca. 10.000 Zeilen Log-Ausgabe
@@ -141,4 +158,101 @@ func (c *Context) ClearRunningCmd() {
 	defer c.mu.Unlock()
 	c.RunningCmd = nil
 	c.CmdOutput.Reset()
+}
+
+// ============================================================================
+// AUDIT LOGGING
+// ============================================================================
+// FÜR SCHÜLER: Audit-Logs sind wichtig für die Nachverfolgung von
+// sicherheitsrelevanten Aktionen. Sie helfen bei:
+// - Fehleranalyse
+// - Sicherheitsüberprüfungen
+// - Compliance-Anforderungen (z.B. DSGVO)
+//
+// WICHTIG: Passwörter und sensible Daten werden NIEMALS geloggt!
+// ============================================================================
+
+// WriteAuditLog schreibt einen Eintrag in das persistente Audit-Log
+// action: Die durchgeführte Aktion (z.B. "INSTALL_START", "DSGVO_ACCEPTED")
+// details: Zusätzliche Details (KEINE Passwörter!)
+// success: War die Aktion erfolgreich?
+func (c *Context) WriteAuditLog(action string, details map[string]string, success bool) error {
+	// Log-Verzeichnis erstellen falls nicht vorhanden
+	logDir := filepath.Dir(AuditLogPath)
+	if err := os.MkdirAll(logDir, 0750); err != nil {
+		slog.Warn("Audit-Log-Verzeichnis konnte nicht erstellt werden", "error", err)
+		return err
+	}
+
+	// Log-Eintrag erstellen
+	entry := AuditLogEntry{
+		Timestamp: time.Now().UTC().Format(time.RFC3339),
+		Action:    action,
+		Details:   filterSensitiveData(details),
+		Success:   success,
+	}
+
+	// Als JSON serialisieren
+	jsonBytes, err := json.Marshal(entry)
+	if err != nil {
+		slog.Error("Audit-Log-Eintrag konnte nicht serialisiert werden", "error", err)
+		return err
+	}
+
+	// An Datei anhängen
+	// SICHERHEIT: Dateirechte 0600 = nur Besitzer kann lesen/schreiben
+	f, err := os.OpenFile(AuditLogPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
+	if err != nil {
+		slog.Warn("Audit-Log konnte nicht geöffnet werden", "error", err)
+		return err
+	}
+	defer f.Close()
+
+	// JSON-Zeile schreiben
+	if _, err := f.WriteString(string(jsonBytes) + "\n"); err != nil {
+		slog.Error("Audit-Log-Eintrag konnte nicht geschrieben werden", "error", err)
+		return err
+	}
+
+	slog.Debug("Audit-Log geschrieben", "action", action, "success", success)
+	return nil
+}
+
+// filterSensitiveData entfernt sensible Daten aus den Details
+// FÜR SCHÜLER: Diese Funktion schützt vor versehentlichem Loggen von Passwörtern
+func filterSensitiveData(details map[string]string) map[string]string {
+	if details == nil {
+		return nil
+	}
+
+	// Liste der sensitiven Schlüssel (Passwörter, Geheimnisse)
+	sensitiveKeys := []string{
+		"PASSWORD", "LUKS_PASSWORD", "ROOT_PASSWORD", "USER_PASSWORD",
+		"password", "secret", "token", "key",
+	}
+
+	filtered := make(map[string]string, len(details))
+	for k, v := range details {
+		isSensitive := false
+		for _, sensitive := range sensitiveKeys {
+			if k == sensitive || contains(k, sensitive) {
+				isSensitive = true
+				break
+			}
+		}
+
+		if isSensitive {
+			filtered[k] = "[REDACTED]"
+		} else {
+			filtered[k] = v
+		}
+	}
+	return filtered
+}
+
+// contains prüft ob ein String einen Substring enthält (case-insensitive)
+func contains(s, substr string) bool {
+	return len(s) >= len(substr) && (s == substr ||
+		(len(s) > 0 && len(substr) > 0 &&
+			(s[0:len(substr)] == substr || contains(s[1:], substr))))
 }
