@@ -111,6 +111,7 @@ INSTALL_STEPS=(
     "13_ai:install_ai:KI-Werkzeuge installieren"
     "14_branding:install_branding:Branding installieren"
     "15_performance:install_performance:Performance optimieren"
+    "16_tools:install_tools:MCI-Tools installieren"
     "11_security:setup_security:Sicherheit konfigurieren"
     "12_cleanup:run_cleanup:Aufräumen und fertigstellen"
 )

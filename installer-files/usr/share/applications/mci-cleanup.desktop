@@ -1,0 +1,14 @@
+[Desktop Entry]
+Name=MCI System Cleanup
+Name[de]=MCI System-Bereinigung
+GenericName=System Cleanup
+GenericName[de]=System-Bereinigung
+Comment=Clean up system files and free disk space
+Comment[de]=Bereinigt Systemdateien und gibt Speicherplatz frei
+Exec=konsole -e /usr/local/bin/mci-cleanup
+Icon=edit-clear-history
+Terminal=false
+Type=Application
+Categories=System;Utility;
+Keywords=cleanup;clean;cache;temp;disk;space;mci;
+StartupNotify=true

@@ -1,0 +1,14 @@
+[Desktop Entry]
+Name=MCI Health Check
+Name[de]=MCI System-Diagnose
+GenericName=System Health Check
+GenericName[de]=System-Diagnose
+Comment=Run a comprehensive system health check
+Comment[de]=Fuehrt eine umfassende Systemdiagnose durch
+Exec=konsole -e /usr/local/bin/mci-health-check
+Icon=dialog-ok
+Terminal=false
+Type=Application
+Categories=System;Utility;Monitor;
+Keywords=health;check;diagnose;status;system;mci;
+StartupNotify=true

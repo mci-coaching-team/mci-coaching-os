@@ -1,0 +1,14 @@
+[Desktop Entry]
+Name=MCI Coaching OS Info
+Name[de]=MCI Coaching OS Info
+GenericName=System Information
+GenericName[de]=Systeminformationen
+Comment=Show information about MCI Coaching OS
+Comment[de]=Zeigt Informationen ueber MCI Coaching OS
+Exec=/usr/local/bin/mci-about
+Icon=help-about
+Terminal=false
+Type=Application
+Categories=System;Utility;
+Keywords=about;info;system;version;mci;
+StartupNotify=false

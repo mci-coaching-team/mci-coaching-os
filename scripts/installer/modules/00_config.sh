@@ -74,6 +74,9 @@
 # --- Performance-Optimierungen ---
 : "${ENABLE_PERFORMANCE_TUNING:=true}"       # ZRAM, Sysctl, I/O-Scheduler
 
+# --- MCI-Tools ---
+: "${ENABLE_MCI_TOOLS:=true}"                # MCI Verwaltungs-Tools installieren
+
 # --- Bildungseinstellungen ---
 : "${SCHOOL_NAME:=}"                          # Schulname (optional)
 : "${ENABLE_LEARNING_UNITS:=true}"           # Lerneinheiten installieren
