@@ -60,6 +60,17 @@
 : "${SSH_PUBLIC_KEY:=}"                       # SSH-Schlüssel
 : "${AFTER_INSTALLED_CMD:=}"                  # Befehl nach Installation
 
+# --- Flatpak-Einstellungen ---
+: "${ENABLE_KDE_FLATPAKS:=true}"             # KDE-Apps als Flatpak (Okular)
+
+# --- KI-Einstellungen ---
+: "${ENABLE_AI_TOOLS:=true}"                 # Alpaca + Ollama installieren
+: "${ENABLE_AI_AMD_SUPPORT:=false}"          # AMD ROCm Unterstützung
+: "${ENABLE_AI_EXTERNAL_ACCESS:=true}"       # Ollama API extern zugänglich
+
+# --- Branding und Design ---
+: "${ENABLE_BRANDING:=true}"                 # MCI Branding installieren
+
 # --- Bildungseinstellungen ---
 : "${SCHOOL_NAME:=}"                          # Schulname (optional)
 : "${ENABLE_LEARNING_UNITS:=true}"           # Lerneinheiten installieren

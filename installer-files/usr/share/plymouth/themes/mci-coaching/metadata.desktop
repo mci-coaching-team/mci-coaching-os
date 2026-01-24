@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Service
+Name=MCI Coaching
+Comment=SDDM Login-Theme fuer MCI Coaching OS
+Keywords=sddm;theme;login;mci;
+X-KDE-Library=sddm-theme-mci-coaching

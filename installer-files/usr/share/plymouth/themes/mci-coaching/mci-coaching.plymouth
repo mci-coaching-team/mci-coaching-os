@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=MCI Coaching
+Description=Boot-Theme fuer MCI Coaching OS mit LUKS-Passwort-Dialog
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/mci-coaching
+ScriptFile=/usr/share/plymouth/themes/mci-coaching/mci-coaching.script

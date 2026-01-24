@@ -1,0 +1,206 @@
+# MCI Coaching OS Plymouth Theme Script
+# Mit Passwort-Dialog fuer LUKS-Verschluesselung und dynamischer Skalierung
+
+# Bildschirm-Dimensionen
+screen_width = Window.GetWidth();
+screen_height = Window.GetHeight();
+
+# Skalierungsfaktor berechnen (Referenz: 1920x1080)
+scale_x = screen_width / 1920;
+scale_y = screen_height / 1080;
+scale = (scale_x + scale_y) / 2;
+if (scale < 0.5) scale = 0.5;
+if (scale > 2.0) scale = 2.0;
+
+# MCI Farben als RGB-Werte (0-1)
+mci_blue_r = 0.67;      # #A8CCF5 - Helles Blau fuer Text
+mci_blue_g = 0.80;
+mci_blue_b = 0.96;
+
+mci_accent_r = 0.17;    # #2B7DE9 - Akzentfarbe
+mci_accent_g = 0.49;
+mci_accent_b = 0.91;
+
+# Hintergrund-Gradient
+Window.SetBackgroundTopColor(0.05, 0.16, 0.28);     # #0D2847
+Window.SetBackgroundBottomColor(0.10, 0.31, 0.55); # #1A4F8C
+
+# Logo laden und zentriert positionieren
+logo.image = Image("logo.png");
+original_logo_width = logo.image.GetWidth();
+original_logo_height = logo.image.GetHeight();
+
+# Maximale Logo-Groesse: 200 Pixel (skaliert)
+max_logo_size = 200 * scale;
+
+# Skalierungsfaktor fuer Logo berechnen
+if (original_logo_width > original_logo_height) {
+    logo_scale = max_logo_size / original_logo_width;
+} else {
+    logo_scale = max_logo_size / original_logo_height;
+}
+
+logo_width = original_logo_width * logo_scale;
+logo_height = original_logo_height * logo_scale;
+
+# Logo skalieren
+logo.scaled = logo.image.Scale(logo_width, logo_height);
+
+logo.sprite = Sprite(logo.scaled);
+logo.sprite.SetX(screen_width / 2 - logo_width / 2);
+logo.sprite.SetY(screen_height * 0.30 - logo_height / 2);
+
+# Spinner/Progress Animation
+spinner.image = Image("spinner.png");
+spinner_size = 48 * scale;
+spinner.scaled = spinner.image.Scale(spinner_size, spinner_size);
+
+spinner.sprite = Sprite(spinner.scaled);
+spinner.sprite.SetX(screen_width / 2 - spinner_size / 2);
+spinner.sprite.SetY(screen_height * 0.52);
+
+# Animation
+angle = 0;
+fun refresh_callback() {
+    angle += 5;
+    rotated = spinner.scaled.Rotate(angle * 3.14159 / 180);
+    spinner.sprite.SetImage(rotated);
+}
+Plymouth.SetRefreshFunction(refresh_callback);
+
+# ===============================================
+# PASSWORT-DIALOG FUER LUKS-VERSCHLUESSELUNG
+# ===============================================
+
+# Passwort-Box Hintergrund
+password_box.width = 400 * scale;
+password_box.height = 50 * scale;
+
+# Passwort-Eingabefeld (Punkte fuer eingegebene Zeichen)
+password_bullet = "*";
+password_text = "";
+
+# Prompt-Text Sprite
+prompt_sprite = Sprite();
+prompt_sprite.SetX(screen_width / 2);
+prompt_sprite.SetY(screen_height * 0.62);
+
+# Passwort-Eingabe Sprite
+entry_sprite = Sprite();
+entry_sprite.SetX(screen_width / 2);
+entry_sprite.SetY(screen_height * 0.68);
+
+# Funktion: Passwort-Dialog anzeigen
+fun display_password_callback(prompt, num_bullets) {
+    # Prompt-Text rendern (gut sichtbar)
+    prompt_image = Image.Text(prompt, mci_blue_r, mci_blue_g, mci_blue_b);
+    prompt_sprite.SetImage(prompt_image);
+    prompt_sprite.SetX(screen_width / 2 - prompt_image.GetWidth() / 2);
+
+    # Passwort-Punkte rendern
+    if (num_bullets > 0) {
+        bullets = "";
+        for (i = 0; i < num_bullets; i++) {
+            bullets += password_bullet;
+        }
+        # Weisse Punkte auf dunklem Hintergrund fuer maximale Sichtbarkeit
+        entry_image = Image.Text(bullets, 1.0, 1.0, 1.0);
+    } else {
+        # Leeres Feld - Platzhalter
+        entry_image = Image.Text("Passwort eingeben...", 0.5, 0.6, 0.7);
+    }
+
+    entry_sprite.SetImage(entry_image);
+    entry_sprite.SetX(screen_width / 2 - entry_image.GetWidth() / 2);
+}
+
+Plymouth.SetDisplayPasswordFunction(display_password_callback);
+
+# ===============================================
+# STATUS-NACHRICHTEN
+# ===============================================
+
+message_sprite = Sprite();
+
+fun message_callback(text) {
+    # Nachricht in gut lesbarer Farbe
+    my_image = Image.Text(text, mci_blue_r, mci_blue_g, mci_blue_b);
+    message_sprite.SetImage(my_image);
+    message_sprite.SetX(screen_width / 2 - my_image.GetWidth() / 2);
+    message_sprite.SetY(screen_height - 80 * scale);
+}
+
+Plymouth.SetMessageFunction(message_callback);
+
+# ===============================================
+# BOOT-FORTSCHRITT
+# ===============================================
+
+progress_box.width = 300 * scale;
+progress_box.height = 8 * scale;
+progress_box.x = screen_width / 2 - progress_box.width / 2;
+progress_box.y = screen_height * 0.78;
+
+# Fortschrittsbalken-Hintergrund
+progress_bg = Image(progress_box.width, progress_box.height);
+progress_bg.Clear(0.1, 0.2, 0.3, 1.0);  # Dunkler Hintergrund
+progress_bg_sprite = Sprite(progress_bg);
+progress_bg_sprite.SetX(progress_box.x);
+progress_bg_sprite.SetY(progress_box.y);
+
+# Fortschrittsbalken
+progress_bar_sprite = Sprite();
+progress_bar_sprite.SetX(progress_box.x);
+progress_bar_sprite.SetY(progress_box.y);
+
+fun progress_callback(duration, progress) {
+    if (progress >= 0) {
+        bar_width = progress_box.width * progress;
+        if (bar_width > 0) {
+            progress_bar = Image(bar_width, progress_box.height);
+            progress_bar.Clear(mci_accent_r, mci_accent_g, mci_accent_b, 1.0);
+            progress_bar_sprite.SetImage(progress_bar);
+        }
+    }
+}
+
+Plymouth.SetBootProgressFunction(progress_callback);
+
+# ===============================================
+# DIALOG-FUNKTIONEN (Fragen/Ja-Nein)
+# ===============================================
+
+dialog_sprite = Sprite();
+
+fun display_normal_callback() {
+    # Normaler Modus - Dialog ausblenden
+    dialog_sprite.SetOpacity(0);
+}
+
+fun display_question_callback(prompt, entry) {
+    dialog_image = Image.Text(prompt, mci_blue_r, mci_blue_g, mci_blue_b);
+    dialog_sprite.SetImage(dialog_image);
+    dialog_sprite.SetX(screen_width / 2 - dialog_image.GetWidth() / 2);
+    dialog_sprite.SetY(screen_height * 0.45);
+    dialog_sprite.SetOpacity(1);
+}
+
+Plymouth.SetDisplayNormalFunction(display_normal_callback);
+Plymouth.SetDisplayQuestionFunction(display_question_callback);
+
+# ===============================================
+# QUIT-CALLBACK
+# ===============================================
+
+fun quit_callback() {
+    # Alle Sprites ausblenden beim Beenden
+    logo.sprite.SetOpacity(0);
+    spinner.sprite.SetOpacity(0);
+    message_sprite.SetOpacity(0);
+    prompt_sprite.SetOpacity(0);
+    entry_sprite.SetOpacity(0);
+    progress_bg_sprite.SetOpacity(0);
+    progress_bar_sprite.SetOpacity(0);
+}
+
+Plymouth.SetQuitFunction(quit_callback);
