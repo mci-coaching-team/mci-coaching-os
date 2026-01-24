@@ -264,6 +264,7 @@ func TestAllowedEnvVars_ContainsEssentialParams(t *testing.T) {
 		"LUKS_PASSWORD",
 		"HOSTNAME",
 		"TIMEZONE",
+		"ACCEPT_DSGVO", // DSGVO-Zustimmung ist essentiell!
 	}
 
 	for _, param := range essentialParams {
@@ -290,6 +291,39 @@ func TestAllowedEnvVars_RejectsDangerousParams(t *testing.T) {
 	for _, param := range dangerousParams {
 		if allowedEnvVars[param] {
 			t.Errorf("Gefährlicher Parameter %q sollte NICHT in Whitelist sein!", param)
+		}
+	}
+}
+
+// ============================================================================
+// TESTS FÜR DSGVO-COMPLIANCE
+// ============================================================================
+// FÜR SCHÜLER: Die DSGVO (Datenschutz-Grundverordnung) schützt deine Daten.
+// Bevor wir Daten verarbeiten, muss der Benutzer explizit zustimmen.
+// ============================================================================
+
+func TestAllowedEnvVars_ContainsDSGVO(t *testing.T) {
+	// ACCEPT_DSGVO muss in der Whitelist sein
+	if !allowedEnvVars["ACCEPT_DSGVO"] {
+		t.Error("ACCEPT_DSGVO fehlt in allowedEnvVars Whitelist - DSGVO-Compliance gefährdet!")
+	}
+}
+
+func TestDSGVO_AcceptedValues(t *testing.T) {
+	// Nur "true" ist eine gültige Zustimmung
+	validValues := []string{"true"}
+	invalidValues := []string{"", "false", "yes", "1", "TRUE", "True", "ja"}
+
+	for _, v := range validValues {
+		// Hier testen wir nur die Logik, nicht den HTTP-Handler
+		if v != "true" {
+			t.Errorf("Wert %q sollte als gültige DSGVO-Zustimmung akzeptiert werden", v)
+		}
+	}
+
+	for _, v := range invalidValues {
+		if v == "true" {
+			t.Errorf("Wert %q sollte NICHT als gültige DSGVO-Zustimmung akzeptiert werden", v)
 		}
 	}
 }

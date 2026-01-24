@@ -79,6 +79,52 @@ is_beginner_mode() {
 # Kann auch per Umgebungsvariable gesetzt werden: DISK=/dev/loop0
 DISK="${DISK:-/dev/vdb}"
 
+# ============================================================================
+# SICHERHEIT: DISK-VALIDIERUNG
+# ============================================================================
+# FÜR SCHÜLER: Warum validieren wir den Geräte-Pfad?
+# Ein Angreifer könnte versuchen, gefährliche Pfade wie "/etc/passwd" oder
+# Befehle wie "/dev/sda; rm -rf /" einzuschleusen. Durch strenge Validierung
+# stellen wir sicher, dass nur echte Festplatten-Pfade akzeptiert werden.
+# ============================================================================
+validate_disk() {
+    local disk="$1"
+
+    # Erlaubte Geräte-Pfade: /dev/sd*, /dev/nvme*, /dev/vd*, /dev/loop*
+    # shellcheck disable=SC2140
+    if [[ ! "$disk" =~ ^/dev/(sd[a-z]+|nvme[0-9]+n[0-9]+|vd[a-z]+|loop[0-9]+)$ ]]; then
+        echo "════════════════════════════════════════════════════════════════"
+        echo "FEHLER: Ungültiger Geräte-Pfad: $disk"
+        echo "════════════════════════════════════════════════════════════════"
+        echo ""
+        echo "Erlaubte Formate:"
+        echo "  /dev/sda, /dev/sdb, ...      (SATA/SAS-Festplatten)"
+        echo "  /dev/nvme0n1, /dev/nvme1n1   (NVMe-SSDs)"
+        echo "  /dev/vda, /dev/vdb, ...      (Virtuelle Festplatten)"
+        echo "  /dev/loop0, /dev/loop1, ...  (Loop-Devices für Tests)"
+        echo ""
+        echo "Beispiel: DISK=/dev/sda ./make_image.sh"
+        echo ""
+        exit 1
+    fi
+
+    # Prüfen ob das Gerät existiert (nur Warnung, kein Abbruch - für Loop-Devices)
+    if [[ ! -e "$disk" ]]; then
+        echo "════════════════════════════════════════════════════════════════"
+        echo "WARNUNG: Gerät existiert nicht: $disk"
+        echo "════════════════════════════════════════════════════════════════"
+        echo ""
+        echo "Das Gerät wird möglicherweise noch erstellt (Loop-Device)."
+        echo "Falls das Gerät tatsächlich nicht existiert, wird der Build fehlschlagen."
+        echo ""
+    fi
+
+    echo "✓ Zielgerät validiert: $disk"
+}
+
+# Validierung sofort durchführen
+validate_disk "${DISK}"
+
 # Benutzername für das Live-System
 USERNAME=live
 

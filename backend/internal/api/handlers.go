@@ -284,6 +284,22 @@ func (c *Context) Install(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// ============================================================================
+	// DSGVO-ZUSTIMMUNG VALIDIEREN (KRITISCH!)
+	// ============================================================================
+	// FÜR SCHÜLER: Warum prüfen wir das im Backend?
+	// Die Zustimmung wird zwar im Frontend (Browser) angezeigt, aber ein
+	// Angreifer könnte die Frontend-Prüfung umgehen. Deshalb prüfen wir
+	// IMMER auch im Backend, ob die Zustimmung erteilt wurde.
+	// ============================================================================
+	dsgvoAccepted := r.FormValue("ACCEPT_DSGVO")
+	if dsgvoAccepted != "true" {
+		slog.Error("DSGVO-Zustimmung fehlt oder ungültig", "value", dsgvoAccepted)
+		http.Error(w, "Datenschutz-Zustimmung erforderlich. Bitte akzeptieren Sie die Datenschutzhinweise.", http.StatusBadRequest)
+		return
+	}
+	slog.Info("DSGVO-Zustimmung erteilt")
+
 	// Parameter validieren und übernehmen
 	slog.Debug("Install-Button gedrückt")
 	for k, v := range r.Form {
