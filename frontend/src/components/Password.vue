@@ -34,7 +34,7 @@ Wichtige Konzepte:
   <label for="pwd_1">{{ label || 'Passwort' }}</label>
   <input type="password" id="pwd_1" v-model="pwd_1" @input="data_update"
          :class="input_class" :disabled="disabledInput"
-         :placeholder="'Mindestens 8 Zeichen'">
+         :placeholder="isMain ? 'Mindestens 12 Zeichen (Master-Passwort)' : 'Mindestens 8 Zeichen'">
 
   <!-- Zweites Passwort-Feld (Wiederholung) -->
   <label for="pwd_2">{{ label || 'Passwort' }} (wiederholen)</label>
@@ -42,12 +42,16 @@ Wichtige Konzepte:
          :class="input_class" :disabled="disabledInput"
          :placeholder="'Passwort erneut eingeben'">
 
-  <!-- Checkbox für "Gleiches Passwort" (nur beim Hauptpasswort) -->
-  <input v-if="isMain" type="checkbox" id="USE_SAME" @change="use_same_update" class="inline mt-2">
-  <label v-if="isMain" for="USE_SAME" class="inline mt-2">
-    Gleiches Passwort für alle Felder verwenden
-  </label>
-  <br v-if="isMain">
+  <!-- Checkbox für "Master-Passwort" (nur beim Hauptpasswort) -->
+  <div v-if="isMain" class="master-password-option mt-2">
+    <input type="checkbox" id="USE_SAME" @change="use_same_update" class="inline">
+    <label for="USE_SAME" class="inline">
+      <strong>Master-Passwort:</strong> Gleiches Passwort für LUKS, Root und Benutzer
+    </label>
+    <p class="hint" v-if="singlePasswordActive">
+      ✓ Das Master-Passwort wird automatisch für alle Passwortfelder übernommen.
+    </p>
+  </div>
 
   <!-- Fehlermeldung wenn Passwörter nicht übereinstimmen -->
   <div class="error" v-if="error_message.length>0">{{error_message}}</div>
@@ -271,5 +275,20 @@ input.error {
 
 .mt-2 {
   margin-top: 0.5em;
+}
+
+/* Master-Passwort-Option */
+.master-password-option {
+  background-color: #f0f7ff;
+  border: 1px solid #1a5fb4;
+  border-radius: 4px;
+  padding: 0.75em;
+  margin-top: 1em;
+}
+
+.master-password-option .hint {
+  margin: 0.5em 0 0 0;
+  font-size: 0.85em;
+  color: #26a269;
 }
 </style>

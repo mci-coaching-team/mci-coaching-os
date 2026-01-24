@@ -119,18 +119,26 @@ show_main_menu() {
 
 # Zeigt das Einstellungsmenü
 show_settings_menu() {
-    local disk_info hostname_info mode_info
+    local disk_info hostname_info mode_info user_info password_info
 
     # Aktuelle Einstellungen sammeln
     disk_info="${DISK:-nicht gesetzt}"
     hostname_info="${HOSTNAME:-mci-workstation}"
     mode_info=$(get_mode_display_name)
+    user_info="${USERNAME:-schueler}"
+    if is_master_password_set; then
+        password_info="✓ gesetzt"
+    else
+        password_info="✗ nicht gesetzt"
+    fi
 
     local choice
     choice=$(whiptail --title "MCI Coaching OS - Einstellungen" \
-        --menu "\nAktuelle Konfiguration:\n\n  Festplatte: ${disk_info}\n  Hostname:   ${hostname_info}\n  Modus:      ${mode_info}\n\nWähle eine Einstellung:\n" 22 75 5 \
+        --menu "\nAktuelle Konfiguration:\n\n  Festplatte:    ${disk_info}\n  Hostname:      ${hostname_info}\n  Benutzername:  ${user_info}\n  Master-PW:     ${password_info}\n  Modus:         ${mode_info}\n\nWähle eine Einstellung:\n" 26 75 7 \
         "disk"     "💾 Zielfestplatte ändern" \
         "hostname" "🏷️  Computername ändern" \
+        "user"     "👤 Benutzername ändern" \
+        "password" "🔐 Master-Passwort ändern" \
         "mode"     "📚 Modus wechseln" \
         "reset"    "🔄 Auf Standardwerte zurücksetzen" \
         "back"     "⬅️  Zurück zum Hauptmenü" \
@@ -242,6 +250,272 @@ TASTATUR-TIPPS FÜR DIESES MENÜ:
 }
 
 # ============================================================================
+# MASTER-PASSWORT
+# ============================================================================
+# FÜR SCHÜLER: Ein Master-Passwort wird für alles verwendet:
+# - Festplattenverschlüsselung (LUKS) - schützt deine Daten
+# - Root-Passwort - für Systemverwaltung (sudo)
+# - Benutzer-Passwort - für die Anmeldung am Desktop
+#
+# Das macht es einfacher, sich nur EIN sicheres Passwort zu merken!
+# ============================================================================
+
+# Zeigt die Master-Passwort-Eingabe
+# Setzt MASTER_PASSWORD, LUKS_PASSWORD, ROOT_PASSWORD, USER_PASSWORD
+show_master_password_input() {
+    local password1 password2
+    local min_length=12
+
+    while true; do
+        # Erstes Passwort abfragen
+        password1=$(whiptail --title "Master-Passwort festlegen" \
+            --passwordbox "
+╔═══════════════════════════════════════════════════════════════════╗
+║                    🔐 MASTER-PASSWORT                             ║
+╠═══════════════════════════════════════════════════════════════════╣
+║                                                                    ║
+║  Dieses Passwort wird verwendet für:                              ║
+║                                                                    ║
+║    • Festplattenverschlüsselung (LUKS)                            ║
+║    • Administrator-Zugang (Root/sudo)                              ║
+║    • Benutzer-Anmeldung am Desktop                                 ║
+║                                                                    ║
+║  ─────────────────────────────────────────────────────────────    ║
+║  ANFORDERUNGEN:                                                    ║
+║    • Mindestens ${min_length} Zeichen                                        ║
+║    • Verwende Groß-/Kleinbuchstaben, Zahlen, Sonderzeichen        ║
+║                                                                    ║
+╚═══════════════════════════════════════════════════════════════════╝
+
+Gib dein Master-Passwort ein:" 24 75 \
+            3>&1 1>&2 2>&3)
+
+        # Abbruch?
+        if [ $? -ne 0 ]; then
+            return 1
+        fi
+
+        # Mindestlänge prüfen
+        if [ ${#password1} -lt $min_length ]; then
+            whiptail --title "Passwort zu kurz" \
+                --msgbox "\n❌ Das Passwort muss mindestens ${min_length} Zeichen haben!\n\nDein Passwort hat nur ${#password1} Zeichen.\n" 12 60
+            continue
+        fi
+
+        # Passwort wiederholen
+        password2=$(whiptail --title "Master-Passwort bestätigen" \
+            --passwordbox "\nGib das Passwort zur Bestätigung erneut ein:\n" 10 60 \
+            3>&1 1>&2 2>&3)
+
+        # Abbruch?
+        if [ $? -ne 0 ]; then
+            return 1
+        fi
+
+        # Passwörter vergleichen
+        if [ "$password1" != "$password2" ]; then
+            whiptail --title "Passwörter stimmen nicht überein" \
+                --msgbox "\n❌ Die Passwörter stimmen nicht überein!\n\nBitte versuche es erneut.\n" 10 60
+            continue
+        fi
+
+        # Passwort-Stärke prüfen und anzeigen
+        local strength=0
+        local tips=""
+
+        [[ "$password1" =~ [a-z] ]] && ((strength++))
+        [[ "$password1" =~ [A-Z] ]] && ((strength++))
+        [[ "$password1" =~ [0-9] ]] && ((strength++))
+        [[ "$password1" =~ [^a-zA-Z0-9] ]] && ((strength++))
+        [ ${#password1} -ge 16 ] && ((strength++))
+
+        case $strength in
+            0|1) tips="⚠️ Schwaches Passwort - Füge Großbuchstaben, Zahlen oder Sonderzeichen hinzu" ;;
+            2|3) tips="✓ Mittleres Passwort - Gut, aber könnte stärker sein" ;;
+            4|5) tips="✓ Starkes Passwort - Sehr gut!" ;;
+        esac
+
+        # Bestätigung mit Stärke-Anzeige
+        if whiptail --title "Passwort bestätigen" \
+            --yesno "\nPasswort-Stärke: ${tips}\n\nMöchtest du dieses Passwort verwenden?\n" 12 70; then
+
+            # Alle Passwort-Variablen setzen
+            MASTER_PASSWORD="$password1"
+            LUKS_PASSWORD="$password1"
+            ROOT_PASSWORD="$password1"
+            USER_PASSWORD="$password1"
+            export MASTER_PASSWORD LUKS_PASSWORD ROOT_PASSWORD USER_PASSWORD
+
+            return 0
+        fi
+        # Sonst: Schleife fortsetzen für neues Passwort
+    done
+}
+
+# Prüft ob Master-Passwort gesetzt ist
+is_master_password_set() {
+    [ -n "${MASTER_PASSWORD:-}" ]
+}
+
+# ============================================================================
+# BENUTZER-KONFIGURATION
+# ============================================================================
+
+# Zeigt Benutzername-Eingabe
+show_username_input() {
+    local default_user="${USERNAME:-schueler}"
+
+    local new_username
+    new_username=$(whiptail --title "Benutzername festlegen" \
+        --inputbox "
+Gib einen Benutzernamen für dein Konto ein.
+
+FÜR SCHÜLER:
+Der Benutzername ist dein Anmeldename am Computer.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+REGELN:
+  • Nur Kleinbuchstaben (a-z)
+  • Zahlen erlaubt (0-9)
+  • Unterstrich erlaubt (_)
+  • Keine Leerzeichen!
+
+Beispiele: max, anna2024, info_schueler
+" 22 65 "$default_user" \
+        3>&1 1>&2 2>&3)
+
+    if [ $? -eq 0 ]; then
+        # Validierung
+        if [[ "$new_username" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]]; then
+            echo "$new_username"
+        else
+            whiptail --title "Ungültiger Benutzername" \
+                --msgbox "\n❌ Der Benutzername ist ungültig!\n\nNur Kleinbuchstaben, Zahlen und Unterstrich erlaubt.\nMuss mit Buchstabe oder Unterstrich beginnen.\n" 12 60
+            echo ""
+        fi
+    else
+        echo ""
+    fi
+}
+
+# Zeigt vollständigen Namen-Eingabe
+show_fullname_input() {
+    local default_name="${USER_FULL_NAME:-MCI Schüler}"
+
+    local new_name
+    new_name=$(whiptail --title "Vollständiger Name" \
+        --inputbox "\nGib deinen vollständigen Namen ein.\n\nDieser wird im System angezeigt, z.B. im Anmeldebildschirm.\n\nBeispiel: Max Mustermann\n" 14 60 "$default_name" \
+        3>&1 1>&2 2>&3)
+
+    if [ $? -eq 0 ]; then
+        echo "$new_name"
+    else
+        echo ""
+    fi
+}
+
+# ============================================================================
+# INSTALLATIONS-ASSISTENT
+# ============================================================================
+
+# Führt den vollständigen Installations-Assistenten durch
+# Sammelt alle notwendigen Informationen
+run_installation_wizard() {
+    local result
+
+    # Schritt 1: Festplatte auswählen
+    notify "Schritt 1/4: Zielfestplatte auswählen"
+    if [ -z "${DISK:-}" ]; then
+        result=$(show_disk_selection)
+        if [ -z "$result" ]; then
+            return 1
+        fi
+        DISK="$result"
+        export DISK
+    fi
+
+    # Schritt 2: Benutzername
+    notify "Schritt 2/4: Benutzerkonto einrichten"
+    if [ -z "${USERNAME:-}" ]; then
+        result=$(show_username_input)
+        if [ -z "$result" ]; then
+            return 1
+        fi
+        USERNAME="$result"
+        export USERNAME
+    fi
+
+    # Vollständiger Name
+    if [ -z "${USER_FULL_NAME:-}" ]; then
+        result=$(show_fullname_input)
+        if [ -n "$result" ]; then
+            USER_FULL_NAME="$result"
+            export USER_FULL_NAME
+        fi
+    fi
+
+    # Schritt 3: Hostname
+    notify "Schritt 3/4: Computername festlegen"
+    if [ -z "${HOSTNAME:-}" ] || [ "${HOSTNAME}" = "mci-workstation" ]; then
+        result=$(show_hostname_input)
+        if [ -n "$result" ]; then
+            HOSTNAME="$result"
+            export HOSTNAME
+        else
+            HOSTNAME="mci-workstation"
+            export HOSTNAME
+        fi
+    fi
+
+    # Schritt 4: Master-Passwort
+    notify "Schritt 4/4: Master-Passwort festlegen"
+    if ! is_master_password_set; then
+        if ! show_master_password_input; then
+            return 1
+        fi
+    fi
+
+    # Zusammenfassung anzeigen
+    show_installation_summary
+
+    return $?
+}
+
+# Zeigt Installations-Zusammenfassung
+show_installation_summary() {
+    local disk_size
+    disk_size=$(lsblk -d -n -o SIZE "${DISK}" 2>/dev/null || echo "?")
+
+    whiptail --title "Installations-Zusammenfassung" \
+        --yesno "
+╔═══════════════════════════════════════════════════════════════════╗
+║                    📋 ZUSAMMENFASSUNG                             ║
+╠═══════════════════════════════════════════════════════════════════╣
+║                                                                    ║
+║  Zielfestplatte:     ${DISK} (${disk_size})
+║  Computername:       ${HOSTNAME:-mci-workstation}
+║  Benutzername:       ${USERNAME:-schueler}
+║  Vollständiger Name: ${USER_FULL_NAME:-MCI Schüler}
+║                                                                    ║
+║  ─────────────────────────────────────────────────────────────    ║
+║                                                                    ║
+║  Das Master-Passwort wird verwendet für:                          ║
+║    ✓ Festplattenverschlüsselung (LUKS)                            ║
+║    ✓ Root-Passwort (sudo)                                          ║
+║    ✓ Benutzer-Passwort (Anmeldung)                                 ║
+║                                                                    ║
+╠═══════════════════════════════════════════════════════════════════╣
+║                                                                    ║
+║  ⚠️  WARNUNG: Alle Daten auf ${DISK} werden GELÖSCHT!
+║                                                                    ║
+╚═══════════════════════════════════════════════════════════════════╝
+
+Installation jetzt starten?" 28 75
+
+    return $?
+}
+
+# ============================================================================
 # BESTÄTIGUNGS-DIALOGE
 # ============================================================================
 
@@ -340,19 +614,8 @@ run_menu_loop() {
 
         case "$action" in
             install)
-                # Festplatte prüfen
-                if [ -z "${DISK:-}" ]; then
-                    result=$(show_disk_selection)
-                    if [ -n "$result" ]; then
-                        DISK="$result"
-                        export DISK
-                    else
-                        continue
-                    fi
-                fi
-
-                # Installation bestätigen
-                if confirm_installation "$DISK"; then
+                # Installations-Assistent ausführen
+                if run_installation_wizard; then
                     echo "install"
                     return 0
                 fi
@@ -402,6 +665,22 @@ run_menu_loop() {
                                 export HOSTNAME
                             fi
                             ;;
+                        user)
+                            result=$(show_username_input)
+                            if [ -n "$result" ]; then
+                                USERNAME="$result"
+                                export USERNAME
+                            fi
+                            # Auch vollständigen Namen abfragen
+                            result=$(show_fullname_input)
+                            if [ -n "$result" ]; then
+                                USER_FULL_NAME="$result"
+                                export USER_FULL_NAME
+                            fi
+                            ;;
+                        password)
+                            show_master_password_input
+                            ;;
                         mode)
                             result=$(show_mode_menu)
                             if [ -n "$result" ]; then
@@ -412,10 +691,17 @@ run_menu_loop() {
                         reset)
                             DISK=""
                             HOSTNAME="mci-workstation"
+                            USERNAME="schueler"
+                            USER_FULL_NAME="MCI Schüler"
                             MCI_MODE="beginner"
-                            export DISK HOSTNAME MCI_MODE
+                            MASTER_PASSWORD=""
+                            LUKS_PASSWORD=""
+                            ROOT_PASSWORD=""
+                            USER_PASSWORD=""
+                            export DISK HOSTNAME USERNAME USER_FULL_NAME MCI_MODE
+                            export MASTER_PASSWORD LUKS_PASSWORD ROOT_PASSWORD USER_PASSWORD
                             whiptail --title "Zurückgesetzt" \
-                                --msgbox "\nEinstellungen wurden zurückgesetzt.\n" 8 50
+                                --msgbox "\nAlle Einstellungen wurden zurückgesetzt.\n" 8 50
                             ;;
                         back|*)
                             break
