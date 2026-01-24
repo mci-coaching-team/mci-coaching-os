@@ -51,6 +51,16 @@ MODULES_DIR="${SCRIPT_DIR}/scripts/image-builder/modules"
 LIB_DIR="${SCRIPT_DIR}/scripts/lib"
 
 # ============================================================================
+# GEMEINSAME BIBLIOTHEK LADEN
+# ============================================================================
+if [ -f "${LIB_DIR}/common.sh" ]; then
+    source "${LIB_DIR}/common.sh"
+else
+    echo "FEHLER: Bibliothek ${LIB_DIR}/common.sh nicht gefunden!"
+    exit 1
+fi
+
+# ============================================================================
 # KONFIGURATION LADEN
 # ============================================================================
 if [ -f "${MODULES_DIR}/00_config.sh" ]; then
@@ -58,13 +68,6 @@ if [ -f "${MODULES_DIR}/00_config.sh" ]; then
 else
     echo "FEHLER: Konfiguration ${MODULES_DIR}/00_config.sh nicht gefunden!"
     exit 1
-fi
-
-# ============================================================================
-# GEMEINSAME BIBLIOTHEK LADEN (falls vorhanden)
-# ============================================================================
-if [ -f "${LIB_DIR}/common.sh" ]; then
-    source "${LIB_DIR}/common.sh"
 fi
 
 # ============================================================================

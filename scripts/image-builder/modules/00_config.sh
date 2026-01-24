@@ -127,31 +127,10 @@ step_dialog() {
     fi
 }
 
-# Interaktive Eingabeaufforderung
-notify() {
-    echo -en "\033[32m$*\033[0m> "
-    read -r
-}
-
-# Fehlerausgabe
-error() {
-    echo -e "\033[31mFEHLER: $*\033[0m" >&2
-}
-
-# Warnungsausgabe
-warn() {
-    echo -e "\033[33mWARNUNG: $*\033[0m" >&2
-}
-
-# Erfolgsausgabe
-success() {
-    echo -e "\033[32m✓ $*\033[0m"
-}
-
-# Info-Ausgabe
-info() {
-    echo -e "\033[34mℹ $*\033[0m"
-}
+# ============================================================================
+# HINWEIS: Basis-Funktionen (notify, error, warn, success, info)
+# sind in scripts/lib/common.sh definiert und werden vom Hauptskript geladen.
+# ============================================================================
 
 # ============================================================================
 # UUID-MANAGEMENT

@@ -63,6 +63,61 @@ var reservedUsernames = map[string]bool{
 	"www-data": true, "backup": true, "list": true, "nobody": true,
 }
 
+// ============================================================================
+// ERLAUBTE UMGEBUNGSVARIABLEN (WHITELIST)
+// ============================================================================
+// FÜR SCHÜLER: Warum eine Whitelist?
+// Ohne Whitelist könnte ein Angreifer beliebige Umgebungsvariablen setzen,
+// z.B. PATH=/tmp/malware oder LD_PRELOAD=/evil.so, um Schadcode einzuschleusen.
+// Mit einer Whitelist akzeptieren wir NUR bekannte, sichere Parameter.
+// ============================================================================
+
+// allowedEnvVars definiert alle erlaubten Umgebungsvariablen für die Installation
+var allowedEnvVars = map[string]bool{
+	// Zielgerät
+	"DISK":        true,
+	"TARGET_DISK": true,
+
+	// Benutzer-Einstellungen
+	"USERNAME":       true,
+	"USER_NAME":      true,
+	"USER_FULL_NAME": true,
+	"USER_PASSWORD":  true,
+	"ROOT_PASSWORD":  true,
+
+	// Verschlüsselung
+	"LUKS_PASSWORD": true,
+	"DISABLE_LUKS":  true,
+	"ENABLE_TPM":    true,
+
+	// SecureBoot / MOK
+	"ENABLE_MOK_SIGNED_UKI": true,
+	"MOK_ENROLL_PASSWORD":   true,
+
+	// System-Konfiguration
+	"HOSTNAME":  true,
+	"HOST_NAME": true,
+	"TIMEZONE":  true,
+	"SWAP_SIZE": true,
+	"LOCALE":    true,
+	"KEYMAP":    true,
+
+	// Software-Optionen
+	"NVIDIA_PACKAGE": true,
+	"ENABLE_POPCON":  true,
+	"ENABLE_FLATHUB": true,
+
+	// MCI-spezifische Einstellungen
+	"SCHOOL_NAME":           true,
+	"ENABLE_LEARNING_UNITS": true,
+	"ACCEPT_DSGVO":          true,
+
+	// Installations-Modi
+	"NON_INTERACTIVE": true,
+	"AUTO_INSTALL":    true,
+	"MCI_MODE":        true,
+}
+
 // validateDevicePath prüft ob ein Geräte-Pfad gültig ist
 func validateDevicePath(path string) bool {
 	if path == "" {
@@ -235,6 +290,12 @@ func (c *Context) Install(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 
+		// SICHERHEIT: Nur erlaubte Parameter akzeptieren (Whitelist)
+		if !allowedEnvVars[k] {
+			slog.Warn("Unbekannter Parameter ignoriert (nicht in Whitelist)", "key", k)
+			continue
+		}
+
 		// Wert bereinigen
 		value := sanitizeFormValue(v[0])
 
@@ -258,8 +319,15 @@ func (c *Context) Install(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "Ungültiger Hostname", http.StatusBadRequest)
 				return
 			}
-		case "ROOT_PASSWORD", "USER_PASSWORD", "LUKS_PASSWORD":
-			// Passwörter nicht loggen!
+		case "LUKS_PASSWORD":
+			// LUKS-Verschlüsselung: Mindestens 12 Zeichen für Sicherheit
+			if !validatePasswordLength(value, 12) {
+				slog.Error("LUKS-Passwort zu kurz", "key", k)
+				http.Error(w, "LUKS-Passwort muss mindestens 12 Zeichen haben (Empfehlung für Verschlüsselung)", http.StatusBadRequest)
+				return
+			}
+		case "ROOT_PASSWORD", "USER_PASSWORD":
+			// Benutzer-Passwörter: Mindestens 8 Zeichen
 			if !validatePasswordLength(value, 8) {
 				slog.Error("Passwort zu kurz", "key", k)
 				http.Error(w, "Passwort muss mindestens 8 Zeichen haben", http.StatusBadRequest)

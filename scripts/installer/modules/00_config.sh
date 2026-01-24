@@ -121,45 +121,6 @@ validate_config() {
 }
 
 # ============================================================================
-# HILFSFUNKTIONEN
+# HINWEIS: Hilfsfunktionen (notify, error, warn, success, show_banner)
+# sind in scripts/lib/common.sh definiert und werden vom Hauptskript geladen.
 # ============================================================================
-
-# Gibt eine farbige Nachricht aus und wartet auf Bestätigung
-notify() {
-    if [ -z "${NON_INTERACTIVE}" ]; then
-        echo -en "\033[32m$*\033[0m> "
-        read -r
-    else
-        echo "$*"
-    fi
-}
-
-# Gibt eine Fehlermeldung aus
-error() {
-    echo -e "\033[31mFEHLER: $*\033[0m" >&2
-}
-
-# Gibt eine Warnmeldung aus
-warn() {
-    echo -e "\033[33mWARNUNG: $*\033[0m" >&2
-}
-
-# Gibt eine Erfolgsmeldung aus
-success() {
-    echo -e "\033[32m$*\033[0m"
-}
-
-# ============================================================================
-# BANNER
-# ============================================================================
-
-show_banner() {
-    echo ""
-    echo -e "\033[34m╔═══════════════════════════════════════════════════════════════╗\033[0m"
-    echo -e "\033[34m║\033[0m      \033[1;32m MCI COACHING OS \033[0m- Deutsche Bildungs-Distribution       \033[34m║\033[0m"
-    echo -e "\033[34m║\033[0m             Basierend auf Debian Testing + KDE Plasma 6         \033[34m║\033[0m"
-    echo -e "\033[34m╚═══════════════════════════════════════════════════════════════╝\033[0m"
-    echo ""
-    echo -e "\033[33m⚠  WARNUNG: Die gesamte Festplatte wird überschrieben!\033[0m"
-    echo ""
-}

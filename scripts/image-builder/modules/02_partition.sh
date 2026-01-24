@@ -56,13 +56,24 @@ Möchtest du fortfahren?"; then
 create_repart_config() {
     notify "Erstelle Partitionskonfiguration..."
 
-    mkdir -p /mnt/btrfs1
-    mkdir -p ${target}/home
+    # Verzeichnisse erstellen mit Fehlerbehandlung
+    if ! mkdir -p /mnt/btrfs1; then
+        error "Konnte /mnt/btrfs1 nicht erstellen!"
+        return 1
+    fi
+    if ! mkdir -p "${target}/home"; then
+        error "Konnte ${target}/home nicht erstellen!"
+        return 1
+    fi
+
     rm -rf repart.d
-    mkdir -p repart.d
+    if ! mkdir -p repart.d; then
+        error "Konnte repart.d nicht erstellen!"
+        return 1
+    fi
 
     # EFI-Partition
-    cat <<EOF > repart.d/01_efi.conf
+    if ! cat <<EOF > repart.d/01_efi.conf
 [Partition]
 Type=esp
 UUID=${efi_uuid}
@@ -70,9 +81,13 @@ SizeMinBytes=300M
 SizeMaxBytes=300M
 Format=vfat
 EOF
+    then
+        error "Konnte EFI-Konfiguration nicht schreiben!"
+        return 1
+    fi
 
     # Root-Partition
-    cat <<EOF > repart.d/02_baseImage.conf
+    if ! cat <<EOF > repart.d/02_baseImage.conf
 [Partition]
 Type=root
 Label=MCI Coaching OS Installer
@@ -84,6 +99,10 @@ Subvolumes=/@ /@swap /@home
 GrowFileSystem=on
 Encrypt=off
 EOF
+    then
+        error "Konnte Root-Konfiguration nicht schreiben!"
+        return 1
+    fi
 
     success "Partitionskonfiguration erstellt"
 }
@@ -93,18 +112,39 @@ EOF
 # ============================================================================
 
 run_partitioning() {
+    # Prüfen ob Zielgerät existiert
+    if [ ! -b "${DISK}" ]; then
+        error "Zielgerät ${DISK} existiert nicht oder ist kein Block-Device!"
+        error "Verfügbare Geräte:"
+        lsblk -d -o NAME,SIZE,TYPE 2>/dev/null || true
+        return 1
+    fi
+
+    # Prüfen ob Gerät gemountet ist
+    if grep -qs "${DISK}" /proc/mounts; then
+        error "Zielgerät ${DISK} ist noch gemountet!"
+        error "Bitte erst unmounten mit: umount ${DISK}*"
+        return 1
+    fi
+
     # Disk nur einmal löschen
     if [ ! -f disk_wiped.txt ]; then
         notify "Lösche alle Partitionen auf ${DISK}..."
-        wipefs --all ${DISK}
+        if ! wipefs --all "${DISK}"; then
+            error "Konnte Partitionstabelle nicht löschen!"
+            return 1
+        fi
         touch disk_wiped.txt
     fi
 
     notify "Partitioniere ${DISK}..."
 
     # sector-size: Workaround für Bug in systemd < 258
-    systemd-repart --sector-size=512 --empty=allow --no-pager \
-        --definitions=repart.d --dry-run=no ${DISK}
+    if ! systemd-repart --sector-size=512 --empty=allow --no-pager \
+        --definitions=repart.d --dry-run=no "${DISK}"; then
+        error "systemd-repart fehlgeschlagen!"
+        return 1
+    fi
 
     success "Partitionierung abgeschlossen"
 }

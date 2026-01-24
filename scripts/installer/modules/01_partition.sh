@@ -47,25 +47,60 @@
 generate_partition_uuids() {
     notify "Generiere Partitions-UUIDs..."
 
+    # Prüfen ob wir im aktuellen Verzeichnis schreiben können
+    if ! touch .write_test 2>/dev/null; then
+        error "Keine Schreibrechte im aktuellen Verzeichnis!"
+        return 1
+    fi
+    rm -f .write_test
+
     # LUKS-Schlüssel erstellen (für Verschlüsselung)
     if [ ! -f luks.key ]; then
-        dd if=/dev/random of=luks.key bs=512 count=1 2>/dev/null
-        chmod 600 luks.key
+        if ! dd if=/dev/random of=luks.key bs=512 count=1 2>/dev/null; then
+            error "Konnte LUKS-Schlüssel nicht erstellen!"
+            return 1
+        fi
+        chmod 600 luks.key || {
+            error "Konnte Berechtigungen für luks.key nicht setzen!"
+            return 1
+        }
     fi
 
     # EFI-Partition UUID
     if [ ! -f efi-part.uuid ]; then
-        uuidgen > efi-part.uuid
+        if ! uuidgen > efi-part.uuid; then
+            error "Konnte EFI-UUID nicht generieren!"
+            return 1
+        fi
     fi
 
     # Root-Partition UUID
     if [ ! -f main-part.uuid ]; then
-        uuidgen > main-part.uuid
+        if ! uuidgen > main-part.uuid; then
+            error "Konnte Root-UUID nicht generieren!"
+            return 1
+        fi
     fi
 
-    # UUIDs in Variablen laden
-    efi_part_uuid=$(cat efi-part.uuid)
-    main_part_uuid=$(cat main-part.uuid)
+    # UUIDs in Variablen laden (mit Fehlerbehandlung)
+    efi_part_uuid=$(cat efi-part.uuid) || {
+        error "Konnte EFI-UUID nicht laden!"
+        return 1
+    }
+    main_part_uuid=$(cat main-part.uuid) || {
+        error "Konnte Root-UUID nicht laden!"
+        return 1
+    }
+
+    # UUIDs validieren (muss UUID-Format haben)
+    if [[ ! "$efi_part_uuid" =~ ^[0-9a-f-]{36}$ ]]; then
+        error "Ungültiges EFI-UUID Format: $efi_part_uuid"
+        return 1
+    fi
+    if [[ ! "$main_part_uuid" =~ ^[0-9a-f-]{36}$ ]]; then
+        error "Ungültiges Root-UUID Format: $main_part_uuid"
+        return 1
+    fi
 
     # Gerätepfade setzen
     efi_partition=/dev/disk/by-partuuid/${efi_part_uuid}
@@ -84,8 +119,12 @@ generate_partition_uuids() {
 create_repart_config() {
     notify "Erstelle Partitionskonfiguration..."
 
+    # Altes Verzeichnis entfernen und neu erstellen
     rm -rf repart.d
-    mkdir -p repart.d
+    if ! mkdir -p repart.d; then
+        error "Konnte repart.d Verzeichnis nicht erstellen!"
+        return 1
+    fi
 
     # ========================================================================
     # EFI-PARTITION (ESP - EFI System Partition)
@@ -93,7 +132,7 @@ create_repart_config() {
     # Größe: 1024 MB (genug für mehrere Kernel)
     # Format: FAT32 (vfat) - vom UEFI-Standard gefordert
     # ========================================================================
-    cat <<EOF > repart.d/01_efi.conf
+    if ! cat <<EOF > repart.d/01_efi.conf
 [Partition]
 Type=esp
 UUID=${efi_part_uuid}
@@ -101,6 +140,10 @@ SizeMinBytes=1024M
 SizeMaxBytes=1024M
 Format=vfat
 EOF
+    then
+        error "Konnte EFI-Konfiguration nicht schreiben!"
+        return 1
+    fi
 
     # ========================================================================
     # ROOT-PARTITION
@@ -108,7 +151,7 @@ EOF
     # Format: Btrfs mit Subvolumes für Flexibilität
     # Verschlüsselung: Optional mit LUKS2
     # ========================================================================
-    cat <<EOF > repart.d/02_root.conf
+    if ! cat <<EOF > repart.d/02_root.conf
 [Partition]
 Type=root
 Label=MCI-Coaching-OS
@@ -117,6 +160,10 @@ Format=btrfs
 MakeDirectories=/@home
 Subvolumes=/@home
 EOF
+    then
+        error "Konnte Root-Konfiguration nicht schreiben!"
+        return 1
+    fi
 
     # Verschlüsselungsoption hinzufügen
     if [ "${DISABLE_LUKS}" == "true" ]; then
@@ -140,17 +187,35 @@ EOF
 run_partitioning() {
     notify "Partitioniere ${DISK}..."
 
+    # Prüfen ob Zielgerät existiert
+    if [ ! -b "${DISK}" ]; then
+        error "Zielgerät ${DISK} existiert nicht oder ist kein Block-Device!"
+        error "Verfügbare Geräte:"
+        lsblk -d -o NAME,SIZE,TYPE 2>/dev/null || true
+        return 1
+    fi
+
+    # Prüfen ob Gerät gemountet ist
+    if grep -qs "${DISK}" /proc/mounts; then
+        error "Zielgerät ${DISK} ist noch gemountet!"
+        error "Bitte erst unmounten mit: umount ${DISK}*"
+        return 1
+    fi
+
     # Festplatte vorher löschen (nur einmal)
     if [ ! -f disk_wiped.txt ]; then
         warn "Lösche alle Partitionen auf ${DISK}..."
-        wipefs --all ${DISK}
+        if ! wipefs --all "${DISK}"; then
+            error "Konnte Partitionstabelle nicht löschen!"
+            return 1
+        fi
         touch disk_wiped.txt
     fi
 
     # systemd-repart ausführen
     # --sector-size=512: Workaround für Bug in systemd < 258
     # --tpm2-pcrs=: PCRs nicht binden (erlaubt MOK-Änderungen)
-    systemd-repart \
+    if ! systemd-repart \
         --sector-size=512 \
         --empty=allow \
         --no-pager \
@@ -160,7 +225,10 @@ run_partitioning() {
         --tpm2-device=auto \
         --tpm2-pcrs= \
         --tpm2-pcrlock= \
-        ${DISK}
+        "${DISK}"; then
+        error "systemd-repart fehlgeschlagen!"
+        return 1
+    fi
 
     success "Partitionierung abgeschlossen"
 }

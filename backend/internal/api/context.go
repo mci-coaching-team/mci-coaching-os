@@ -27,13 +27,16 @@ Alle HTTP-Handler greifen auf diesen gemeinsamen Context zu.
 */
 
 import (
-	"bytes"
 	"context"
 	"os/exec"
 	"sync"
 
 	"golang.org/x/net/websocket"
 )
+
+// MaxLogBufferSize definiert die maximale Größe des Log-Puffers (1 MB)
+// FÜR SCHÜLER: 1 MB reicht für ca. 10.000 Zeilen Log-Ausgabe
+const MaxLogBufferSize = 1024 * 1024
 
 // Context enthält den globalen Zustand des Backend-Servers
 // SICHERHEIT: Alle Felder werden durch einen Mutex geschützt
@@ -49,8 +52,10 @@ type Context struct {
 	// Parameter die an das Installationsskript übergeben werden
 	RunningParameters map[string]string
 
-	// Gesammelte Ausgabe des Installationsprozesses
-	CmdOutput bytes.Buffer
+	// Gesammelte Ausgabe des Installationsprozesses (RingBuffer für Speichereffizienz)
+	// FÜR SCHÜLER: Der RingBuffer speichert nur die letzten 1 MB an Logs,
+	// sodass der Speicher bei langen Installationen nicht überläuft.
+	CmdOutput *RingBuffer
 
 	// Aktive WebSocket-Verbindungen (für Live-Ausgabe)
 	Websockets map[string]*websocket.Conn
@@ -67,7 +72,7 @@ func NewContext() *Context {
 	return &Context{
 		RunningCmd:        nil,
 		RunningParameters: map[string]string{"NON_INTERACTIVE": "yes"},
-		CmdOutput:         bytes.Buffer{},
+		CmdOutput:         NewRingBuffer(MaxLogBufferSize),
 		Websockets:        make(map[string]*websocket.Conn),
 		WsHandlers:        make(map[string]chan string),
 		Ctx:               context.Background(),
@@ -135,5 +140,5 @@ func (c *Context) ClearRunningCmd() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.RunningCmd = nil
-	c.CmdOutput = bytes.Buffer{}
+	c.CmdOutput.Reset()
 }

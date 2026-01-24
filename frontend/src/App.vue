@@ -31,11 +31,14 @@ Wichtige Begriffe:
 -->
 <script>
 import Password from "./components/Password.vue";
+import CompletedDialog from "./components/CompletedDialog.vue";
+import MokDialog from "./components/MokDialog.vue";
+import DsgvoDialog from "./components/DsgvoDialog.vue";
 import timezonesTxt from './assets/timezones.txt?raw';
 import {nextTick, provide, ref} from "vue";
 
 export default {
-  components: {Password},
+  components: {Password, CompletedDialog, MokDialog, DsgvoDialog},
 
   // ========================================================================
   // DATEN (data) - Alle Variablen die die Komponente verwendet
@@ -112,6 +115,90 @@ export default {
   // Diese Werte werden automatisch neu berechnet wenn sich Abhängigkeiten ändern
   // ========================================================================
   computed: {
+    // ====================================================================
+    // VALIDIERUNGSFUNKTIONEN (Client-seitig)
+    // ====================================================================
+    // FÜR SCHÜLER: Client-seitige Validierung gibt sofortiges Feedback,
+    // BEVOR Daten an den Server gesendet werden. Das ist benutzerfreundlicher!
+    // WICHTIG: Die Server-Validierung ist trotzdem wichtig für die Sicherheit.
+    // ====================================================================
+
+    // Prüft ob Benutzername gültig ist (Kleinbuchstaben, Zahlen, Unterstrich)
+    isUsernameValid() {
+      const username = this.installer.USERNAME;
+      if (!username || username.length === 0 || username.length > 32) {
+        return false;
+      }
+      // Muss mit Kleinbuchstabe oder Unterstrich beginnen
+      const regex = /^[a-z_][a-z0-9_-]{0,31}$/;
+      if (!regex.test(username)) {
+        return false;
+      }
+      // Reservierte Namen
+      const reserved = ['root', 'daemon', 'bin', 'sys', 'nobody', 'www-data'];
+      return !reserved.includes(username);
+    },
+
+    // Prüft ob Hostname gültig ist (RFC 1123)
+    isHostnameValid() {
+      const hostname = this.installer.HOSTNAME;
+      if (!hostname || hostname.length === 0 || hostname.length > 63) {
+        return false;
+      }
+      const regex = /^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/;
+      return regex.test(hostname);
+    },
+
+    // Prüft ob LUKS-Passwort gültig ist (mindestens 12 Zeichen)
+    isLuksPasswordValid() {
+      if (this.installer.DISABLE_LUKS) {
+        return true; // Wenn deaktiviert, keine Prüfung nötig
+      }
+      const password = this.installer.LUKS_PASSWORD;
+      return password && password.length >= 12;
+    },
+
+    // Prüft ob Root-Passwort gültig ist (mindestens 8 Zeichen)
+    isRootPasswordValid() {
+      const password = this.installer.ROOT_PASSWORD;
+      return password && password.length >= 8;
+    },
+
+    // Prüft ob User-Passwort gültig ist (mindestens 8 Zeichen)
+    isUserPasswordValid() {
+      const password = this.installer.USER_PASSWORD;
+      return password && password.length >= 8;
+    },
+
+    // Prüft ob ein Zielgerät ausgewählt ist
+    isDiskSelected() {
+      return this.installer.DISK && this.installer.DISK.length > 0;
+    },
+
+    // Sammelt alle Validierungsfehler für Anzeige
+    validationErrors() {
+      const errors = [];
+      if (!this.isDiskSelected) {
+        errors.push("Bitte wählen Sie ein Zielgerät aus.");
+      }
+      if (!this.isUsernameValid && this.installer.USERNAME) {
+        errors.push("Benutzername ungültig (nur Kleinbuchstaben, Zahlen, Unterstrich).");
+      }
+      if (!this.isHostnameValid && this.installer.HOSTNAME) {
+        errors.push("Hostname ungültig (nur Buchstaben, Zahlen, Bindestriche).");
+      }
+      if (!this.isLuksPasswordValid) {
+        errors.push("LUKS-Passwort muss mindestens 12 Zeichen haben.");
+      }
+      if (!this.isRootPasswordValid) {
+        errors.push("Root-Passwort muss mindestens 8 Zeichen haben.");
+      }
+      if (!this.isUserPasswordValid) {
+        errors.push("Benutzer-Passwort muss mindestens 8 Zeichen haben.");
+      }
+      return errors;
+    },
+
     // Prüft ob die Installation gestartet werden kann
     can_start() {
       // Fehler vorhanden? → Nicht starten
@@ -120,6 +207,19 @@ export default {
       }
       // DSGVO nicht akzeptiert? → Nicht starten
       if(!this.installer.ACCEPT_DSGVO) {
+        return false;
+      }
+      // Alle Felder müssen valide sein
+      if (!this.isDiskSelected) {
+        return false;
+      }
+      if (this.installer.USERNAME && !this.isUsernameValid) {
+        return false;
+      }
+      if (this.installer.HOSTNAME && !this.isHostnameValid) {
+        return false;
+      }
+      if (!this.isLuksPasswordValid || !this.isRootPasswordValid || !this.isUserPasswordValid) {
         return false;
       }
       return true;
@@ -351,7 +451,7 @@ export default {
 
             if (response.return_code == 0) {
               this.overall_status = "green";
-              this.$refs.completed_dialog.showModal();
+              this.$refs.completed_dialog.show();
             } else {
               this.overall_status = "red";
             }
@@ -467,6 +567,9 @@ export default {
 
         <Password v-model="installer.LUKS_PASSWORD" :disabled="running || installer.DISABLE_LUKS"
                   :is-main="true" label="Verschlüsselungspasswort"/>
+        <span v-if="!installer.DISABLE_LUKS && installer.LUKS_PASSWORD && installer.LUKS_PASSWORD.length < 12" class="validation-hint">
+          LUKS-Verschlüsselung benötigt mindestens 12 Zeichen
+        </span>
 
         <input type="checkbox" v-model="installer.ENABLE_TPM" id="ENABLE_TPM" class="inline mt-3">
         <label for="ENABLE_TPM" class="inline mt-3">
@@ -491,7 +594,11 @@ export default {
 
         <label for="USERNAME">Benutzername (nur Kleinbuchstaben)</label>
         <input type="text" id="USERNAME" v-model="installer.USERNAME"
-               :disabled="running" placeholder="z.B. max">
+               :disabled="running" placeholder="z.B. max"
+               :class="{'invalid': installer.USERNAME && !isUsernameValid}">
+        <span v-if="installer.USERNAME && !isUsernameValid" class="validation-hint">
+          Nur Kleinbuchstaben, Zahlen und Unterstrich erlaubt
+        </span>
 
         <label for="USER_FULL_NAME" class="mt-3">Vollständiger Name</label>
         <input type="text" id="USER_FULL_NAME" v-model="installer.USER_FULL_NAME"
@@ -508,7 +615,11 @@ export default {
 
         <label for="HOSTNAME">Computername (Hostname)</label>
         <input type="text" id="HOSTNAME" v-model="installer.HOSTNAME"
-               :disabled="running" placeholder="z.B. mci-pc-01">
+               :disabled="running" placeholder="z.B. mci-pc-01"
+               :class="{'invalid': installer.HOSTNAME && !isHostnameValid}">
+        <span v-if="installer.HOSTNAME && !isHostnameValid" class="validation-hint">
+          Nur Buchstaben, Zahlen und Bindestriche erlaubt
+        </span>
 
         <label for="TIMEZONE" class="mt-3">Zeitzone</label>
         <select :disabled="timezones.length==0 || running" id="TIMEZONE" v-model="installer.TIMEZONE">
@@ -578,7 +689,7 @@ export default {
         <Password v-model="installer.MOK_ENROLL_PASSWORD"
                   :disabled="running || !installer.ENABLE_MOK_SIGNED_UKI" />
 
-        <button type="button" @click="this.$refs.mok_dialog.showModal()" class="mt-3">
+        <button type="button" @click="this.$refs.mok_dialog.show()" class="mt-3">
           Was ist MOK? (Erklärung)
         </button>
       </fieldset>
@@ -600,7 +711,7 @@ export default {
           Ich habe die Datenschutzhinweise gelesen und akzeptiere sie. *
         </label>
 
-        <button type="button" @click="this.$refs.dsgvo_dialog.showModal()" class="mt-3">
+        <button type="button" @click="this.$refs.dsgvo_dialog.show()" class="mt-3">
           Datenschutzerklärung lesen
         </button>
       </fieldset>
@@ -644,127 +755,11 @@ export default {
   </footer>
 
   <!-- ======================================================================
-       DIALOG: Installation abgeschlossen
+       DIALOGE (ausgelagert in eigene Komponenten)
        ====================================================================== -->
-  <dialog ref="completed_dialog">
-    <h2>Installation erfolgreich!</h2>
-
-    <p v-if="installer.ENABLE_MOK_SIGNED_UKI">
-      MCI Coaching OS wurde erfolgreich installiert.
-      <br><br>
-      <strong>Entfernen Sie das Installationsmedium (USB-Stick) noch NICHT!</strong>
-      <br><br>
-      Nächste Schritte:
-      <ol>
-        <li>Computer neu starten</li>
-        <li>MOK (Machine Owner Key) registrieren</li>
-        <li>Computer ausschalten</li>
-        <li>USB-Stick entfernen</li>
-        <li>Computer wieder starten</li>
-      </ol>
-    </p>
-
-    <p v-else>
-      MCI Coaching OS wurde erfolgreich installiert.
-      <br><br>
-      Sie können jetzt:
-      <ol>
-        <li>Den Computer ausschalten</li>
-        <li>Das Installationsmedium (USB-Stick) entfernen</li>
-        <li>Den Computer wieder starten</li>
-      </ol>
-    </p>
-
-    <button class="right-align mt-2" @click="$refs.completed_dialog.close()">Schließen</button>
-  </dialog>
-
-  <!-- ======================================================================
-       DIALOG: MOK-Erklärung
-       ====================================================================== -->
-  <dialog ref="mok_dialog">
-    <h2>Was ist MOK (Machine Owner Key)?</h2>
-
-    <p>
-      <strong>Einfacher Modus</strong> (MOK deaktiviert):<br>
-      Der Bootloader und Kernel werden von Microsoft/Debian signiert.
-      Die initrd-Datei ist nicht signiert.
-    </p>
-
-    <p>
-      <strong>Sicherer Modus</strong> (MOK aktiviert):<br>
-      Der Installer erstellt einen eigenen Schlüssel (MOK) und signiert damit
-      ein "Unified Kernel Image" (UKI), das Kernel und initrd enthält.
-      Alle Boot-Dateien sind damit authentifiziert.
-    </p>
-
-    <p>
-      <strong>Nach der Installation:</strong><br>
-      Beim nächsten Start werden Sie aufgefordert, den MOK zu registrieren.
-      Verwenden Sie das Passwort, das Sie hier eingegeben haben.
-    </p>
-
-    <div class="mok-screenshots">
-      <img src="@/assets/Screenshot_mok_import_01.png" alt="MOK Schritt 1" width="280" />
-      <img src="@/assets/Screenshot_mok_import_02.png" alt="MOK Schritt 2" width="280" />
-      <img src="@/assets/Screenshot_mok_import_03.png" alt="MOK Schritt 3" width="280" />
-      <img src="@/assets/Screenshot_mok_import_04.png" alt="MOK Schritt 4" width="280" />
-      <img src="@/assets/Screenshot_mok_import_05.png" alt="MOK Schritt 5" width="280" />
-      <img src="@/assets/Screenshot_mok_import_06.png" alt="MOK Schritt 6" width="280" />
-    </div>
-
-    <button class="right-align mt-2" @click="$refs.mok_dialog.close()">Schließen</button>
-  </dialog>
-
-  <!-- ======================================================================
-       DIALOG: Datenschutzerklärung (DSGVO)
-       ====================================================================== -->
-  <dialog ref="dsgvo_dialog">
-    <h2>Datenschutzerklärung - MCI Coaching OS</h2>
-
-    <h3>1. Verantwortlicher</h3>
-    <p>
-      Meik Cierpka<br>
-      (Kontaktdaten auf Anfrage)
-    </p>
-
-    <h3>2. Welche Daten werden erhoben?</h3>
-    <ul>
-      <li>Benutzername und Passwort (lokal auf Ihrem Computer gespeichert)</li>
-      <li>Systemkonfiguration wie Hostname und Zeitzone (lokal gespeichert)</li>
-      <li>Optional: Schulname (nur lokal gespeichert)</li>
-    </ul>
-
-    <h3>3. Keine Datenübermittlung</h3>
-    <p>
-      MCI Coaching OS überträgt <strong>keine</strong> personenbezogenen Daten
-      an Server oder Dritte. Alle Daten bleiben auf Ihrem Gerät.
-    </p>
-
-    <h3>4. Optionale Dienste</h3>
-    <p>
-      <strong>Debian Popcon:</strong> Falls aktiviert, werden anonymisierte
-      Paketnutzungsstatistiken an Debian übermittelt. Diese Option ist
-      standardmäßig deaktiviert.<br><br>
-      <strong>Flathub:</strong> Bei Nutzung werden Metadaten von flathub.org
-      heruntergeladen.
-    </p>
-
-    <h3>5. Ihre Rechte (DSGVO)</h3>
-    <p>
-      Gemäß DSGVO haben Sie das Recht auf Auskunft, Berichtigung und Löschung
-      Ihrer Daten. Da alle Daten lokal auf Ihrem Computer gespeichert werden,
-      können Sie diese jederzeit selbst verwalten und löschen.
-    </p>
-
-    <h3>6. Automatische Updates</h3>
-    <p>
-      MCI Coaching OS ist für automatische Sicherheitsupdates konfiguriert.
-      Dabei werden Paketinformationen von Debian-Servern abgerufen, aber
-      keine personenbezogenen Daten übertragen.
-    </p>
-
-    <button class="right-align mt-2" @click="$refs.dsgvo_dialog.close()">Schließen</button>
-  </dialog>
+  <CompletedDialog ref="completed_dialog" :enable-mok="installer.ENABLE_MOK_SIGNED_UKI" />
+  <MokDialog ref="mok_dialog" />
+  <DsgvoDialog ref="dsgvo_dialog" />
 </template>
 
 <!-- ========================================================================
@@ -832,6 +827,41 @@ label:not(.inline) {
 }
 
 /* ========================================================================
+   VALIDIERUNG
+   ======================================================================== */
+/* FÜR SCHÜLER: Diese Styles zeigen dem Benutzer,
+   ob die Eingabe gültig oder ungültig ist. */
+
+input.invalid, select.invalid {
+  border-color: #cd130f;
+  background-color: #fff5f5;
+}
+
+.validation-hint {
+  color: #cd130f;
+  font-size: 0.85em;
+  display: block;
+  margin-top: 0.3em;
+}
+
+.validation-errors {
+  background-color: #fff5f5;
+  border: 1px solid #cd130f;
+  border-radius: 4px;
+  padding: 1em;
+  margin-bottom: 1em;
+}
+
+.validation-errors ul {
+  margin: 0;
+  padding-left: 1.5em;
+}
+
+.validation-errors li {
+  color: #cd130f;
+}
+
+/* ========================================================================
    BUTTONS
    ======================================================================== */
 .install-btn {
@@ -891,17 +921,6 @@ dialog h2 {
 dialog h3 {
   color: #333;
   margin-top: 1.5em;
-}
-
-.mok-screenshots {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 1em;
-}
-
-.mok-screenshots img {
-  border: 1px solid #ccc;
 }
 
 /* ========================================================================

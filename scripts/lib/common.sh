@@ -306,6 +306,28 @@ validate_password_length() {
     return 0
 }
 
+# Validiert ein LUKS-Verschlüsselungspasswort
+# SICHERHEIT: Mindestens 12 Zeichen für ausreichende Entropie
+validate_luks_password() {
+    local password="$1"
+    local min_length=12
+
+    if [ ${#password} -lt "$min_length" ]; then
+        error "LUKS-Passwort zu kurz: mindestens $min_length Zeichen erforderlich"
+        error "Tipp: Verwende einen Satz wie 'MeinHundHeisst42Bello!'"
+        return 1
+    fi
+
+    # Warnung bei schwachen Passwörtern (nur Buchstaben oder nur Zahlen)
+    if [[ "$password" =~ ^[a-zA-Z]+$ ]]; then
+        warn "LUKS-Passwort enthält nur Buchstaben - Zahlen/Sonderzeichen empfohlen"
+    elif [[ "$password" =~ ^[0-9]+$ ]]; then
+        warn "LUKS-Passwort enthält nur Zahlen - Buchstaben/Sonderzeichen empfohlen"
+    fi
+
+    return 0
+}
+
 # Validiert eine UUID
 validate_uuid() {
     local uuid="$1"
