@@ -1,5 +1,11 @@
 # MCI Coaching OS
 
+[![Build Status](https://github.com/mci-coaching-team/mci-coaching-os/actions/workflows/build.yml/badge.svg)](https://github.com/mci-coaching-team/mci-coaching-os/actions/workflows/build.yml)
+[![Go Version](https://img.shields.io/badge/Go-1.25.6-00ADD8?logo=go)](https://go.dev/)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
+[![Debian](https://img.shields.io/badge/Debian-Testing-A81D33?logo=debian)](https://www.debian.org/)
+[![KDE Plasma](https://img.shields.io/badge/KDE-Plasma%206-1D99F3?logo=kde)](https://kde.org/)
+
 Eine deutsche Bildungs-Distribution für Schulen und Bildungseinrichtungen.
 
 ![MCI Coaching OS](mci_coaching_logo.png)

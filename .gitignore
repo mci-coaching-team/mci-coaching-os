@@ -12,8 +12,8 @@ build/make_image_auto.sh
 .env
 !.env.example
 
-# AI conversation logs
-CLAUDE.md
+# AI conversation logs (not CLAUDE.md - that's project documentation)
+.claude/
 
 # Go
 backend/opinionated-installer
@@ -54,3 +54,27 @@ __pycache__/
 
 # Container build
 repart.d/
+
+# Build directory
+build/
+
+# Coverage reports
+coverage.out
+coverage.html
+*.coverprofile
+
+# Test artifacts
+*.test
+test-results/
+
+# Security scan reports
+security-report.md
+trivy-report.json
+
+# Backup files
+*~
+*.orig
+
+# Local development
+.envrc
+.direnv/

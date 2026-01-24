@@ -88,6 +88,14 @@ services:
           cpus: '0.1'
           memory: 64M
 
+    # Healthcheck für Container-Monitoring
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
     # Labels für Dokumentation
     labels:
       - "de.mci-coaching-os.description=Web-Frontend (Nginx + Vue.js)"
@@ -149,6 +157,14 @@ services:
         reservations:
           cpus: '0.2'
           memory: 128M
+
+    # Healthcheck für Container-Monitoring
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/login"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
 
     # Labels
     labels:
