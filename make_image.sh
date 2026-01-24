@@ -881,7 +881,11 @@ install_file boot/efi/installer.ini
 chroot ${target}/ systemctl enable installer_backend
 
 notify building the backend
-(cd "${SCRIPT_DIR}/backend" && CGO_ENABLED=0 go build -v -ldflags="-s -w" -o opinionated-installer)
+if [ -f "${SCRIPT_DIR}/backend/opinionated-installer" ]; then
+    notify "Backend-Binary existiert bereits, ueberspringe Build"
+else
+    (cd "${SCRIPT_DIR}/backend" && CGO_ENABLED=0 go build -v -ldflags="-s -w" -o opinionated-installer ./cmd/installer/)
+fi
 
 notify installing tui frontend
 cp "${SCRIPT_DIR}/backend/opinionated-installer" "${target}/sbin/opinionated-installer"
