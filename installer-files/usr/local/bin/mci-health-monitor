@@ -1,0 +1,355 @@
+#!/bin/bash
+# ============================================================================
+# MCI COACHING OS - Health Monitor Daemon
+# ============================================================================
+# Kontinuierliche System-Ueberwachung mit Warnungen bei Problemen.
+# Laeuft als systemd-Service im Hintergrund.
+#
+# Copyright (C) 2026 Meik Cierpka
+# Lizenz: GNU General Public License v3
+#
+# ============================================================================
+# FUER SCHUELER: Was ist ein Health Monitor?
+# ============================================================================
+# Ein Health Monitor ueberwacht deinen Computer wie ein Wachmann.
+# Er prueft regelmaessig, ob genug Speicher frei ist, ob die Festplatte
+# voll wird, oder ob wichtige Dienste noch laufen.
+# ============================================================================
+
+set -euo pipefail
+
+# ============================================================================
+# KONFIGURATION
+# ============================================================================
+
+VERSION="1.0.0"
+SCRIPT_NAME="mci-health-monitor"
+
+# Intervall zwischen Checks (in Sekunden)
+CHECK_INTERVAL="${MCI_HEALTH_INTERVAL:-300}"
+
+# Log-Datei
+LOG_FILE="${MCI_HEALTH_LOG:-/var/log/mci-coaching/health.log}"
+
+# Schwellenwerte
+DISK_WARN_PERCENT=85
+DISK_CRIT_PERCENT=95
+MEM_WARN_PERCENT=90
+SWAP_WARN_PERCENT=50
+LOAD_WARN_MULTIPLIER=2
+
+# Dienste die ueberwacht werden sollen
+CRITICAL_SERVICES=(
+    "systemd-journald"
+    "NetworkManager"
+)
+
+# ============================================================================
+# HILFSFUNKTIONEN
+# ============================================================================
+
+log() {
+    local level="$1"
+    shift
+    local message="$*"
+    local timestamp
+    timestamp=$(date '+%Y-%m-%d %H:%M:%S')
+
+    echo "[$timestamp] [$level] $message" >> "$LOG_FILE"
+
+    # Bei CRITICAL auch an systemd-notify senden
+    if [ "$level" = "CRITICAL" ]; then
+        logger -t "$SCRIPT_NAME" -p user.crit "$message"
+    elif [ "$level" = "WARNING" ]; then
+        logger -t "$SCRIPT_NAME" -p user.warning "$message"
+    fi
+}
+
+# Systemd Watchdog notifizieren
+notify_watchdog() {
+    if [ -n "${WATCHDOG_USEC:-}" ]; then
+        systemd-notify WATCHDOG=1
+    fi
+}
+
+# Desktop-Benachrichtigung senden
+send_notification() {
+    local title="$1"
+    local message="$2"
+    local urgency="${3:-normal}"
+
+    # Versuche notify-send fuer alle eingeloggten Benutzer
+    for user_session in /run/user/*; do
+        if [ -d "$user_session" ]; then
+            local uid
+            uid=$(basename "$user_session")
+            local username
+            username=$(id -nu "$uid" 2>/dev/null || echo "")
+
+            if [ -n "$username" ]; then
+                sudo -u "$username" \
+                    DBUS_SESSION_BUS_ADDRESS="unix:path=${user_session}/bus" \
+                    notify-send -u "$urgency" "$title" "$message" 2>/dev/null || true
+            fi
+        fi
+    done
+}
+
+# ============================================================================
+# HEALTH CHECKS
+# ============================================================================
+
+check_disk_usage() {
+    log "INFO" "Pruefe Festplattenbelegung..."
+
+    while IFS= read -r line; do
+        local usage mount
+        usage=$(echo "$line" | awk '{print $5}' | tr -d '%')
+        mount=$(echo "$line" | awk '{print $6}')
+
+        if [ "$usage" -ge "$DISK_CRIT_PERCENT" ]; then
+            log "CRITICAL" "Festplatte $mount ist zu ${usage}% belegt!"
+            send_notification "Festplatte voll!" "$mount ist zu ${usage}% belegt. Bitte Speicher freigeben!" "critical"
+            return 1
+        elif [ "$usage" -ge "$DISK_WARN_PERCENT" ]; then
+            log "WARNING" "Festplatte $mount ist zu ${usage}% belegt"
+            return 2
+        fi
+    done < <(df -h --output=pcent,target | tail -n +2 | grep -v "tmpfs\|devtmpfs\|squashfs")
+
+    log "INFO" "Festplattenbelegung OK"
+    return 0
+}
+
+check_memory() {
+    log "INFO" "Pruefe Arbeitsspeicher..."
+
+    local mem_info
+    mem_info=$(free | grep Mem)
+    local total used
+    total=$(echo "$mem_info" | awk '{print $2}')
+    used=$(echo "$mem_info" | awk '{print $3}')
+    local usage
+    usage=$((used * 100 / total))
+
+    if [ "$usage" -ge "$MEM_WARN_PERCENT" ]; then
+        log "WARNING" "Arbeitsspeicher ist zu ${usage}% belegt"
+        send_notification "Wenig Arbeitsspeicher" "RAM ist zu ${usage}% belegt. Schliesse einige Programme." "normal"
+        return 2
+    fi
+
+    log "INFO" "Arbeitsspeicher OK (${usage}%)"
+    return 0
+}
+
+check_swap() {
+    log "INFO" "Pruefe Swap-Nutzung..."
+
+    local swap_info
+    swap_info=$(free | grep Swap)
+    local total used
+    total=$(echo "$swap_info" | awk '{print $2}')
+    used=$(echo "$swap_info" | awk '{print $3}')
+
+    if [ "$total" -eq 0 ]; then
+        log "INFO" "Kein Swap konfiguriert"
+        return 0
+    fi
+
+    local usage
+    usage=$((used * 100 / total))
+
+    if [ "$usage" -ge "$SWAP_WARN_PERCENT" ]; then
+        log "WARNING" "Swap ist zu ${usage}% belegt"
+        return 2
+    fi
+
+    log "INFO" "Swap OK (${usage}%)"
+    return 0
+}
+
+check_load() {
+    log "INFO" "Pruefe Systemlast..."
+
+    local load1
+    load1=$(cat /proc/loadavg | awk '{print $1}')
+    local cores
+    cores=$(nproc)
+    local warn_threshold
+    warn_threshold=$((cores * LOAD_WARN_MULTIPLIER))
+
+    # Vergleich als Integer (load * 100)
+    local load_int
+    load_int=$(echo "$load1" | awk '{printf "%.0f", $1 * 100}')
+    local warn_int
+    warn_int=$((warn_threshold * 100))
+
+    if [ "$load_int" -ge "$warn_int" ]; then
+        log "WARNING" "Systemlast hoch: $load1 (Schwellenwert: $warn_threshold)"
+        return 2
+    fi
+
+    log "INFO" "Systemlast OK ($load1)"
+    return 0
+}
+
+check_services() {
+    log "INFO" "Pruefe kritische Dienste..."
+
+    for service in "${CRITICAL_SERVICES[@]}"; do
+        if ! systemctl is-active --quiet "$service" 2>/dev/null; then
+            log "CRITICAL" "Kritischer Dienst '$service' ist nicht aktiv!"
+            send_notification "Dienst ausgefallen!" "$service ist nicht aktiv!" "critical"
+            return 1
+        fi
+    done
+
+    log "INFO" "Alle kritischen Dienste laufen"
+    return 0
+}
+
+check_temperature() {
+    log "INFO" "Pruefe CPU-Temperatur..."
+
+    # Versuche verschiedene Quellen
+    local temp_file=""
+    local temp=0
+
+    # hwmon (AMD/Intel)
+    for hwmon in /sys/class/hwmon/hwmon*/temp1_input; do
+        if [ -f "$hwmon" ]; then
+            temp_file="$hwmon"
+            break
+        fi
+    done
+
+    # thermal_zone (Fallback)
+    if [ -z "$temp_file" ] && [ -f /sys/class/thermal/thermal_zone0/temp ]; then
+        temp_file="/sys/class/thermal/thermal_zone0/temp"
+    fi
+
+    if [ -n "$temp_file" ]; then
+        temp=$(cat "$temp_file")
+        temp=$((temp / 1000))  # Milligrad zu Grad
+
+        if [ "$temp" -ge 90 ]; then
+            log "CRITICAL" "CPU-Temperatur kritisch: ${temp}°C"
+            send_notification "CPU ueberhitzt!" "Temperatur: ${temp}°C. Bitte Kuehlung pruefen!" "critical"
+            return 1
+        elif [ "$temp" -ge 80 ]; then
+            log "WARNING" "CPU-Temperatur hoch: ${temp}°C"
+            return 2
+        fi
+
+        log "INFO" "CPU-Temperatur OK (${temp}°C)"
+    else
+        log "INFO" "Keine Temperatur-Sensoren gefunden"
+    fi
+
+    return 0
+}
+
+# ============================================================================
+# HAUPTSCHLEIFE
+# ============================================================================
+
+run_checks() {
+    local errors=0
+    local warnings=0
+
+    check_disk_usage || ((errors++)) || true
+    check_memory || ((warnings++)) || true
+    check_swap || ((warnings++)) || true
+    check_load || ((warnings++)) || true
+    check_services || ((errors++)) || true
+    check_temperature || ((warnings++)) || true
+
+    if [ "$errors" -gt 0 ]; then
+        log "WARNING" "Health-Check abgeschlossen mit $errors Fehlern und $warnings Warnungen"
+        return 1
+    elif [ "$warnings" -gt 0 ]; then
+        log "INFO" "Health-Check abgeschlossen mit $warnings Warnungen"
+        return 0
+    else
+        log "INFO" "Health-Check abgeschlossen - alles OK"
+        return 0
+    fi
+}
+
+main_loop() {
+    log "INFO" "MCI Health Monitor gestartet (Intervall: ${CHECK_INTERVAL}s)"
+
+    # Signal-Handler
+    trap 'log "INFO" "Health Monitor wird beendet..."; exit 0' SIGTERM SIGINT
+
+    while true; do
+        run_checks
+        notify_watchdog
+        sleep "$CHECK_INTERVAL"
+    done
+}
+
+show_help() {
+    cat << EOF
+MCI Coaching OS - Health Monitor Daemon v${VERSION}
+
+Verwendung: $SCRIPT_NAME [OPTIONEN]
+
+Optionen:
+  -h, --help        Diese Hilfe anzeigen
+  -o, --once        Einmalige Pruefung (kein Daemon-Modus)
+  -i, --interval N  Pruef-Intervall in Sekunden (Standard: 300)
+
+Umgebungsvariablen:
+  MCI_HEALTH_INTERVAL  Pruef-Intervall in Sekunden
+  MCI_HEALTH_LOG       Log-Datei Pfad
+
+Beispiele:
+  $SCRIPT_NAME              # Als Daemon starten
+  $SCRIPT_NAME --once       # Einmalige Pruefung
+  $SCRIPT_NAME -i 60        # Alle 60 Sekunden pruefen
+EOF
+}
+
+# ============================================================================
+# HAUPTPROGRAMM
+# ============================================================================
+
+main() {
+    local once=0
+
+    # Argumente parsen
+    while [[ $# -gt 0 ]]; do
+        case $1 in
+            -h|--help)
+                show_help
+                exit 0
+                ;;
+            -o|--once)
+                once=1
+                shift
+                ;;
+            -i|--interval)
+                CHECK_INTERVAL="$2"
+                shift 2
+                ;;
+            *)
+                echo "Unbekannte Option: $1"
+                show_help
+                exit 1
+                ;;
+        esac
+    done
+
+    # Log-Verzeichnis erstellen
+    mkdir -p "$(dirname "$LOG_FILE")"
+
+    if [ "$once" -eq 1 ]; then
+        run_checks
+        exit $?
+    else
+        main_loop
+    fi
+}
+
+main "$@"

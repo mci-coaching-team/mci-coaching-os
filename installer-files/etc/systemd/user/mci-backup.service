@@ -1,0 +1,49 @@
+# ============================================================================
+# MCI Coaching OS - Backup Service (User)
+# ============================================================================
+# User-Service fuer automatische Backups.
+# Wird durch mci-backup.timer taeglich ausgeloest.
+#
+# Installation:
+#   systemctl --user daemon-reload
+#   systemctl --user enable mci-backup.timer
+#
+# Copyright (C) 2026 Meik Cierpka
+# Lizenz: GNU General Public License v3
+# ============================================================================
+
+[Unit]
+Description=MCI Coaching OS - Automatisches Backup
+Documentation=man:mci-backup(1)
+
+# Abhaengigkeiten
+After=network.target
+
+# Bedingungen
+ConditionPathExists=/usr/local/bin/mci-backup
+
+[Service]
+Type=oneshot
+
+# Backup ausfuehren
+ExecStart=/usr/local/bin/mci-backup backup
+
+# Nach erfolgreichem Backup: alte Backups bereinigen
+ExecStartPost=-/usr/local/bin/mci-backup prune
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=mci-backup
+
+# Timeout: 4 Stunden
+TimeoutStartSec=14400
+
+# Nice-Level (niedrige Prioritaet)
+Nice=19
+IOSchedulingClass=idle
+IOSchedulingPriority=7
+
+# Resource-Limits
+MemoryMax=1G
+CPUQuota=50%

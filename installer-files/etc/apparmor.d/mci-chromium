@@ -1,0 +1,209 @@
+# MCI Coaching OS - AppArmor Profile fuer Chromium/Chrome
+# Enterprise-Level Sandboxing fuer Chromium-basierte Browser
+#
+# Unterstuetzt: chromium, chromium-browser, google-chrome
+#
+# Installation:
+#   sudo cp mci-chromium /etc/apparmor.d/
+#   sudo apparmor_parser -r /etc/apparmor.d/mci-chromium
+#
+# DSGVO-Hinweis: Dieses Profil verhindert den Zugriff auf sensible
+# Benutzerverzeichnisse und schuetzt personenbezogene Daten.
+
+abi <abi/3.0>,
+#include <tunables/global>
+
+profile mci-chromium /usr/lib/chromium{,-browser}/chromium{,-browser} flags=(enforce) {
+  #include <abstractions/base>
+  #include <abstractions/audio>
+  #include <abstractions/dbus-session>
+  #include <abstractions/dbus-accessibility>
+  #include <abstractions/fonts>
+  #include <abstractions/gnome>
+  #include <abstractions/ibus>
+  #include <abstractions/nameservice>
+  #include <abstractions/ssl_certs>
+  #include <abstractions/video>
+  #include <abstractions/vulkan>
+  #include <abstractions/X>
+
+  # ============================================
+  # CHROMIUM BINARIES UND RESSOURCEN
+  # ============================================
+  /usr/lib/chromium{,-browser}/** rm,
+  /usr/lib/chromium{,-browser}/chromium{,-browser} ix,
+  /usr/lib/chromium{,-browser}/chrome-sandbox Cx -> chromium_sandbox,
+  /usr/lib/chromium{,-browser}/chromium{,-browser}-sandbox Cx -> chromium_sandbox,
+
+  # Google Chrome Support
+  /opt/google/chrome/** rm,
+  /opt/google/chrome/chrome ix,
+  /opt/google/chrome/chrome-sandbox Cx -> chromium_sandbox,
+
+  # Shared Libraries
+  /usr/lib/x86_64-linux-gnu/** rm,
+  /usr/lib/x86_64-linux-gnu/dri/** rm,
+  /lib/x86_64-linux-gnu/** rm,
+
+  # ============================================
+  # BENUTZER-PROFILE
+  # ============================================
+  owner @{HOME}/.config/chromium/ rw,
+  owner @{HOME}/.config/chromium/** rwk,
+  owner @{HOME}/.config/google-chrome/ rw,
+  owner @{HOME}/.config/google-chrome/** rwk,
+
+  # Cache-Verzeichnisse
+  owner @{HOME}/.cache/chromium/ rw,
+  owner @{HOME}/.cache/chromium/** rwk,
+  owner @{HOME}/.cache/google-chrome/ rw,
+  owner @{HOME}/.cache/google-chrome/** rwk,
+
+  # Lokale Daten
+  owner @{HOME}/.local/share/chromium/ rw,
+  owner @{HOME}/.local/share/chromium/** rwk,
+  owner @{HOME}/.local/share/google-chrome/ rw,
+  owner @{HOME}/.local/share/google-chrome/** rwk,
+
+  # ============================================
+  # ERLAUBTE VERZEICHNISSE (RESTRIKTIV)
+  # ============================================
+  # Downloads - NUR Download-Verzeichnis
+  owner @{HOME}/Downloads/ rw,
+  owner @{HOME}/Downloads/** rw,
+  owner @{HOME}/Schreibtisch/ rw,
+  owner @{HOME}/Schreibtisch/** rw,
+  owner @{HOME}/Desktop/ rw,
+  owner @{HOME}/Desktop/** rw,
+
+  # ============================================
+  # NETZWERK
+  # ============================================
+  network inet stream,
+  network inet6 stream,
+  network inet dgram,
+  network inet6 dgram,
+  network netlink raw,
+
+  # ============================================
+  # HARDWARE-ZUGRIFF
+  # ============================================
+  # GPU / Hardware-Beschleunigung
+  /dev/dri/ r,
+  /dev/dri/** rw,
+  /dev/nvidia* rw,
+  /dev/nvidiactl rw,
+  @{sys}/devices/pci**/drm/** r,
+  @{sys}/devices/pci**/{uevent,vendor,device,subsystem_vendor,subsystem_device} r,
+  @{sys}/bus/pci/devices/ r,
+
+  # Audio
+  /dev/snd/ r,
+  /dev/snd/** rw,
+  owner /run/user/*/pulse/ r,
+  owner /run/user/*/pulse/** rw,
+
+  # Webcam (nur bei Bedarf fuer Videokonferenzen)
+  /dev/video* rw,
+
+  # U2F/FIDO2 Security Keys
+  /dev/hidraw* rw,
+
+  # ============================================
+  # TEMP UND SHM
+  # ============================================
+  /tmp/ r,
+  owner /tmp/.org.chromium.Chromium.* rwk,
+  owner /tmp/chromium* rwk,
+  owner /tmp/.com.google.Chrome.* rwk,
+  owner /dev/shm/.org.chromium.Chromium.* rwk,
+  owner /dev/shm/.com.google.Chrome.* rwk,
+  owner /dev/shm/shm-* rwk,
+
+  # ============================================
+  # PROZESS-INFORMATIONEN
+  # ============================================
+  @{PROC}/@{pid}/fd/ r,
+  @{PROC}/@{pid}/maps r,
+  @{PROC}/@{pid}/stat r,
+  @{PROC}/@{pid}/statm r,
+  @{PROC}/@{pid}/status r,
+  @{PROC}/@{pid}/task/ r,
+  @{PROC}/@{pid}/task/*/stat r,
+  @{PROC}/@{pid}/oom_score_adj rw,
+  @{PROC}/sys/kernel/random/uuid r,
+  @{PROC}/sys/kernel/yama/ptrace_scope r,
+  @{PROC}/sys/fs/inotify/max_user_watches r,
+
+  # ============================================
+  # SYSTEM-INFORMATIONEN (LESEND)
+  # ============================================
+  /etc/chromium/ r,
+  /etc/chromium/** r,
+  /etc/chromium-browser/ r,
+  /etc/chromium-browser/** r,
+  /etc/machine-id r,
+  /var/lib/dbus/machine-id r,
+  /etc/timezone r,
+  /etc/localtime r,
+  /usr/share/zoneinfo/** r,
+
+  # ============================================
+  # DENY - SICHERHEITS-AUSSCHLUESSE
+  # ============================================
+  # Sensible Systemdateien
+  deny /etc/shadow r,
+  deny /etc/passwd w,
+  deny /etc/sudoers r,
+  deny /etc/sudoers.d/** r,
+
+  # SSH und GPG Schluessel
+  deny @{HOME}/.ssh/** rw,
+  deny @{HOME}/.gnupg/** rw,
+
+  # Andere sensible Benutzerverzeichnisse
+  deny @{HOME}/.config/autostart/** w,
+  deny @{HOME}/.bashrc w,
+  deny @{HOME}/.bash_history r,
+  deny @{HOME}/.profile w,
+  deny @{HOME}/.zshrc w,
+  deny @{HOME}/.zsh_history r,
+
+  # Private Daten (keine Browser-Zugriffe!)
+  deny @{HOME}/Dokumente/** rw,
+  deny @{HOME}/Documents/** rw,
+  deny @{HOME}/Bilder/** rw,
+  deny @{HOME}/Pictures/** rw,
+  deny @{HOME}/Videos/** rw,
+  deny @{HOME}/Musik/** rw,
+  deny @{HOME}/Music/** rw,
+  deny @{HOME}/Projekte/** rw,
+  deny @{HOME}/Projects/** rw,
+  deny @{HOME}/.local/share/keyrings/** rw,
+  deny @{HOME}/.password-store/** rw,
+
+  # Systemverzeichnisse
+  deny /root/** rw,
+  deny /boot/** rw,
+
+  # ============================================
+  # SANDBOX-PROFIL FUER CHROME-SANDBOX
+  # ============================================
+  profile chromium_sandbox flags=(enforce) {
+    #include <abstractions/base>
+
+    capability setgid,
+    capability setuid,
+    capability sys_admin,
+    capability sys_chroot,
+
+    /usr/lib/chromium{,-browser}/chrome-sandbox mr,
+    /usr/lib/chromium{,-browser}/chromium{,-browser}-sandbox mr,
+    /opt/google/chrome/chrome-sandbox mr,
+
+    @{PROC}/@{pid}/ r,
+    @{PROC}/@{pid}/fd/ r,
+    @{PROC}/@{pid}/status r,
+    @{PROC}/@{pid}/oom_score_adj rw,
+  }
+}

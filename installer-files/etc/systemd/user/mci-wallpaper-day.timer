@@ -1,0 +1,34 @@
+# ============================================================================
+# MCI Coaching OS - Wallpaper Day Timer (User)
+# ============================================================================
+# Wechselt um 07:00 Uhr zum Tag-Hintergrund.
+#
+# Aktivieren:
+#   systemctl --user enable --now mci-wallpaper-day.timer
+#
+# Copyright (C) 2026 Meik Cierpka
+# Lizenz: GNU General Public License v3
+# ============================================================================
+
+[Unit]
+Description=MCI Coaching OS - Taeglicher Tag-Hintergrund
+Documentation=man:mci-wallpaper-switch(1)
+
+[Timer]
+# Taeglich um 07:00 Uhr
+OnCalendar=*-*-* 07:00:00
+
+# Auch beim Login ausfuehren (falls innerhalb Tagfenster)
+OnStartupSec=5
+
+# Nachholen verpasster Ausfuehrungen
+Persistent=yes
+
+# Genauigkeit: 1 Minute
+AccuracySec=60
+
+# Timer-Unit
+Unit=mci-wallpaper-day.service
+
+[Install]
+WantedBy=timers.target

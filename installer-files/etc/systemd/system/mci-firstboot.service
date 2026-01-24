@@ -1,0 +1,54 @@
+# ============================================================================
+# MCI Coaching OS - First Boot Service
+# ============================================================================
+# Einmalige Ersteinrichtung nach Installation.
+# Wird nur ausgefuehrt, wenn Marker-Datei nicht existiert.
+#
+# Copyright (C) 2026 Meik Cierpka
+# Lizenz: GNU General Public License v3
+# ============================================================================
+
+[Unit]
+Description=MCI Coaching OS - Ersteinrichtung
+Documentation=man:mci-firstboot(1)
+
+# Netzwerk muss verfuegbar sein fuer Updates
+After=network-online.target local-fs.target
+Wants=network-online.target
+
+# Nur ausfuehren wenn Marker nicht existiert
+ConditionPathExists=!/var/lib/mci-coaching/.firstboot-done
+ConditionPathExists=/usr/local/bin/mci-firstboot
+
+# Nicht ausfuehren im Live-System
+ConditionPathExists=!/run/live/medium
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+
+# Umgebungsvariablen
+Environment="HOME=/root"
+Environment="PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+Environment="MCI_FIRSTBOOT=1"
+
+# Verzeichnisse vorbereiten
+ExecStartPre=/usr/bin/mkdir -p /var/lib/mci-coaching
+ExecStartPre=/usr/bin/mkdir -p /var/log/mci-coaching
+
+# Hauptskript ausfuehren
+ExecStart=/usr/local/bin/mci-firstboot
+
+# Ausgabe in Journal und Konsole
+StandardOutput=journal+console
+StandardError=journal+console
+SyslogIdentifier=mci-firstboot
+
+# Timeout: 30 Minuten (fuer Updates und Flatpak-Installation)
+TimeoutStartSec=1800
+
+# Bei Fehler nicht neustarten (oneshot)
+Restart=no
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,101 @@
+# MCI Coaching OS - AppArmor Profile fuer Ollama
+# Beschraenkt Ollama auf notwendige Ressourcen
+#
+# HINWEIS: Dieses Profil ist VERALTET!
+# Bitte nutzen Sie stattdessen das erweiterte Profil in:
+#   12_Konfiguration/AppArmor/usr.bin.ollama
+#
+# Das neue Profil bietet:
+# - Bessere GPU-Unterstuetzung (CUDA + ROCm)
+# - Child-Profile fuer Runner
+# - Explizite Deny-Regeln fuer sensible Verzeichnisse
+# - Memory-Mapping fuer grosse Modelle
+#
+# Installation:
+#   sudo cp mci-ollama /etc/apparmor.d/
+#   sudo apparmor_parser -r /etc/apparmor.d/mci-ollama
+
+abi <abi/4.0>,
+
+#include <tunables/global>
+
+profile mci-ollama /usr/local/bin/ollama flags=(enforce) {
+  #include <abstractions/base>
+  #include <abstractions/nameservice>
+  #include <abstractions/ssl_certs>
+
+  # Ollama binary - beide Installationspfade
+  /usr/local/bin/ollama mr,
+  /usr/bin/ollama mr,
+
+  # Konfiguration und Modelle
+  owner @{HOME}/.ollama/ rw,
+  owner @{HOME}/.ollama/** rwmk,
+
+  # Systemweite Modelle (optional)
+  /usr/share/ollama/ r,
+  /usr/share/ollama/** r,
+  /var/lib/ollama/ r,
+  /var/lib/ollama/** rwmk,
+
+  # GPU-Zugriff (NVIDIA)
+  /dev/nvidia* rw,
+  /dev/nvidiactl rw,
+  /dev/nvidia-uvm rw,
+  /dev/nvidia-uvm-tools rw,
+  /dev/nvidia-modeset rw,
+  @{sys}/bus/pci/devices/ r,
+  @{sys}/devices/pci*/**/uevent r,
+  @{sys}/module/nvidia/** r,
+  @{PROC}/driver/nvidia/** r,
+
+  # NVIDIA Libraries
+  /usr/lib/x86_64-linux-gnu/nvidia/** rm,
+  /usr/lib/x86_64-linux-gnu/libcuda* rm,
+  /usr/lib/x86_64-linux-gnu/libnvidia* rm,
+
+  # GPU-Zugriff (AMD ROCm)
+  /dev/kfd rw,
+  /dev/dri/ r,
+  /dev/dri/** rw,
+  /opt/rocm/** r,
+  /opt/rocm/lib/** rm,
+
+  # Netzwerk (API auf localhost:11434)
+  network inet stream,
+  network inet6 stream,
+  network unix stream,
+
+  # Temp-Dateien
+  /tmp/ r,
+  owner /tmp/ollama* rwk,
+  owner /dev/shm/ollama* rwmk,
+
+  # Prozess-Info
+  @{PROC}/@{pid}/fd/ r,
+  @{PROC}/@{pid}/maps r,
+  @{PROC}/@{pid}/stat r,
+  @{PROC}/meminfo r,
+  @{PROC}/cpuinfo r,
+
+  # Bibliotheken
+  /usr/lib/** rm,
+  /lib/** rm,
+  /usr/lib64/** rm,
+
+  # Deny potentiell gefaehrliche Zugriffe
+  deny /etc/shadow r,
+  deny /etc/passwd w,
+  deny @{HOME}/.ssh/** rwklx,
+  deny @{HOME}/.gnupg/** rwklx,
+  deny @{HOME}/Dokumente/** rwklx,
+  deny @{HOME}/Documents/** rwklx,
+  deny @{HOME}/.mozilla/** rwklx,
+  deny @{HOME}/.config/chromium/** rwklx,
+
+  # Keine Shell-Ausfuehrung
+  deny /bin/sh x,
+  deny /bin/bash x,
+  deny /usr/bin/sh x,
+  deny /usr/bin/bash x,
+}

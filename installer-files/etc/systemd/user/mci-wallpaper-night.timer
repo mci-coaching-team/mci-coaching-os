@@ -1,0 +1,31 @@
+# ============================================================================
+# MCI Coaching OS - Wallpaper Night Timer (User)
+# ============================================================================
+# Wechselt um 20:00 Uhr zum Nacht-Hintergrund.
+#
+# Aktivieren:
+#   systemctl --user enable --now mci-wallpaper-night.timer
+#
+# Copyright (C) 2026 Meik Cierpka
+# Lizenz: GNU General Public License v3
+# ============================================================================
+
+[Unit]
+Description=MCI Coaching OS - Taeglicher Nacht-Hintergrund
+Documentation=man:mci-wallpaper-switch(1)
+
+[Timer]
+# Taeglich um 20:00 Uhr
+OnCalendar=*-*-* 20:00:00
+
+# Nachholen verpasster Ausfuehrungen
+Persistent=yes
+
+# Genauigkeit: 1 Minute
+AccuracySec=60
+
+# Timer-Unit
+Unit=mci-wallpaper-night.service
+
+[Install]
+WantedBy=timers.target

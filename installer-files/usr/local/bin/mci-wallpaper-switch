@@ -1,0 +1,247 @@
+#!/bin/bash
+# ============================================================================
+# MCI COACHING OS - Wallpaper Switch Tool
+# ============================================================================
+# Wechselt automatisch zwischen Tag- und Nacht-Hintergrund.
+# Wird durch systemd-Timer oder manuell ausgefuehrt.
+#
+# Copyright (C) 2026 Meik Cierpka
+# Lizenz: GNU General Public License v3
+#
+# ============================================================================
+# FUER SCHUELER: Was macht dieses Skript?
+# ============================================================================
+# Dieses Skript wechselt automatisch den Hintergrund deines Desktops:
+# - Am Morgen (07:00): Ein helles, freundliches Bild fuer den Tag
+# - Am Abend (20:00): Ein dunkleres, ruhiges Bild fuer die Nacht
+#
+# So passt sich dein Desktop dem Tageslicht an!
+# ============================================================================
+
+set -euo pipefail
+
+# ============================================================================
+# KONFIGURATION
+# ============================================================================
+
+VERSION="1.0.0"
+SCRIPT_NAME="mci-wallpaper-switch"
+
+# Wallpaper-Pfade
+WALLPAPER_DIR="${HOME}/.local/share/mci-coaching/wallpapers"
+SYSTEM_WALLPAPER_DIR="/usr/share/wallpapers/MCI"
+DAY_WALLPAPER="day.png"
+NIGHT_WALLPAPER="night.png"
+
+# Zeiten
+DAY_START=7    # 07:00
+NIGHT_START=20 # 20:00
+
+# ============================================================================
+# HILFSFUNKTIONEN
+# ============================================================================
+
+log() {
+    logger -t "$SCRIPT_NAME" "$*"
+}
+
+get_current_mode() {
+    local hour
+    hour=$(date +%H)
+    hour=$((10#$hour))  # Fuehrende Nullen entfernen
+
+    if [ "$hour" -ge "$DAY_START" ] && [ "$hour" -lt "$NIGHT_START" ]; then
+        echo "day"
+    else
+        echo "night"
+    fi
+}
+
+find_wallpaper() {
+    local mode="$1"
+    local wallpaper_name
+
+    case "$mode" in
+        day)   wallpaper_name="$DAY_WALLPAPER" ;;
+        night) wallpaper_name="$NIGHT_WALLPAPER" ;;
+        *)     wallpaper_name="$DAY_WALLPAPER" ;;
+    esac
+
+    # Benutzer-Wallpaper
+    if [ -f "${WALLPAPER_DIR}/${wallpaper_name}" ]; then
+        echo "${WALLPAPER_DIR}/${wallpaper_name}"
+        return 0
+    fi
+
+    # System-Wallpaper
+    if [ -f "${SYSTEM_WALLPAPER_DIR}/${wallpaper_name}" ]; then
+        echo "${SYSTEM_WALLPAPER_DIR}/${wallpaper_name}"
+        return 0
+    fi
+
+    # Fallback: Erstes verfuegbares Bild
+    local fallback
+    fallback=$(find "${WALLPAPER_DIR}" "${SYSTEM_WALLPAPER_DIR}" \
+        -maxdepth 1 -type f \( -name "*.png" -o -name "*.jpg" -o -name "*.jpeg" \) \
+        2>/dev/null | head -1)
+
+    if [ -n "$fallback" ]; then
+        echo "$fallback"
+        return 0
+    fi
+
+    return 1
+}
+
+set_wallpaper_kde() {
+    local wallpaper_path="$1"
+
+    # KDE Plasma >= 6
+    if command -v plasma-apply-wallpaperimage &> /dev/null; then
+        plasma-apply-wallpaperimage "$wallpaper_path"
+        return $?
+    fi
+
+    # Aeltere Methode via dbus-send
+    if command -v dbus-send &> /dev/null; then
+        # Fuer alle Aktivitaeten und Desktops
+        local script="
+var allDesktops = desktops();
+for (i = 0; i < allDesktops.length; i++) {
+    d = allDesktops[i];
+    d.wallpaperPlugin = 'org.kde.image';
+    d.currentConfigGroup = Array('Wallpaper', 'org.kde.image', 'General');
+    d.writeConfig('Image', 'file://${wallpaper_path}');
+}
+"
+        qdbus org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$script" 2>/dev/null
+        return $?
+    fi
+
+    return 1
+}
+
+set_wallpaper_gnome() {
+    local wallpaper_path="$1"
+
+    if command -v gsettings &> /dev/null; then
+        gsettings set org.gnome.desktop.background picture-uri "file://${wallpaper_path}"
+        gsettings set org.gnome.desktop.background picture-uri-dark "file://${wallpaper_path}"
+        return $?
+    fi
+
+    return 1
+}
+
+set_wallpaper() {
+    local wallpaper_path="$1"
+
+    if [ ! -f "$wallpaper_path" ]; then
+        log "Wallpaper nicht gefunden: $wallpaper_path"
+        return 1
+    fi
+
+    log "Setze Wallpaper: $wallpaper_path"
+
+    # Desktop erkennen
+    case "${XDG_CURRENT_DESKTOP:-}" in
+        *KDE*|*Plasma*)
+            set_wallpaper_kde "$wallpaper_path"
+            ;;
+        *GNOME*)
+            set_wallpaper_gnome "$wallpaper_path"
+            ;;
+        *)
+            # Versuche beide
+            set_wallpaper_kde "$wallpaper_path" 2>/dev/null || \
+            set_wallpaper_gnome "$wallpaper_path" 2>/dev/null || \
+            log "Unbekannter Desktop: ${XDG_CURRENT_DESKTOP:-nicht gesetzt}"
+            ;;
+    esac
+}
+
+show_help() {
+    cat << EOF
+MCI Coaching OS - Wallpaper Switch v${VERSION}
+
+Verwendung: $SCRIPT_NAME [BEFEHL]
+
+Befehle:
+  auto              Automatisch basierend auf Uhrzeit (Standard)
+  day               Tag-Wallpaper setzen
+  night             Nacht-Wallpaper setzen
+  status            Aktuellen Modus anzeigen
+
+Optionen:
+  -h, --help        Diese Hilfe anzeigen
+
+Wallpaper-Verzeichnisse:
+  Benutzer: $WALLPAPER_DIR
+  System:   $SYSTEM_WALLPAPER_DIR
+
+Erwartete Dateien:
+  - $DAY_WALLPAPER   (Tag-Hintergrund)
+  - $NIGHT_WALLPAPER (Nacht-Hintergrund)
+EOF
+}
+
+# ============================================================================
+# HAUPTPROGRAMM
+# ============================================================================
+
+main() {
+    local command="${1:-auto}"
+
+    case "$command" in
+        auto)
+            local mode
+            mode=$(get_current_mode)
+            local wallpaper
+            if wallpaper=$(find_wallpaper "$mode"); then
+                set_wallpaper "$wallpaper"
+                log "Wallpaper auf $mode gesetzt: $wallpaper"
+            else
+                log "Kein Wallpaper fuer Modus '$mode' gefunden"
+                exit 1
+            fi
+            ;;
+        day)
+            local wallpaper
+            if wallpaper=$(find_wallpaper "day"); then
+                set_wallpaper "$wallpaper"
+            else
+                log "Tag-Wallpaper nicht gefunden"
+                exit 1
+            fi
+            ;;
+        night)
+            local wallpaper
+            if wallpaper=$(find_wallpaper "night"); then
+                set_wallpaper "$wallpaper"
+            else
+                log "Nacht-Wallpaper nicht gefunden"
+                exit 1
+            fi
+            ;;
+        status)
+            echo "Aktueller Modus: $(get_current_mode)"
+            echo "Uhrzeit: $(date +%H:%M)"
+            echo ""
+            echo "Tag-Wallpaper:"
+            find_wallpaper "day" 2>/dev/null || echo "  Nicht gefunden"
+            echo ""
+            echo "Nacht-Wallpaper:"
+            find_wallpaper "night" 2>/dev/null || echo "  Nicht gefunden"
+            ;;
+        -h|--help|help)
+            show_help
+            ;;
+        *)
+            echo "Unbekannter Befehl: $command"
+            show_help
+            exit 1
+            ;;
+    esac
+}
+
+main "$@"

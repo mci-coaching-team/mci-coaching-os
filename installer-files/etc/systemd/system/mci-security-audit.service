@@ -1,0 +1,70 @@
+# ============================================================================
+# MCI Coaching OS - Security Audit Service
+# ============================================================================
+# Fuehrt automatische Sicherheitspruefungen durch.
+# Wird durch mci-security-audit.timer taeglich um 03:00 ausgeloest.
+#
+# Copyright (C) 2026 Meik Cierpka
+# Lizenz: GNU General Public License v3
+# ============================================================================
+
+[Unit]
+Description=MCI Coaching OS - Sicherheitsaudit
+Documentation=man:mci-security-audit(1)
+
+# Abhaengigkeiten
+After=network-online.target
+Wants=network-online.target
+
+# Nur ausfuehren wenn Audit-Tool installiert
+ConditionPathExists=/usr/local/bin/mci-security-audit
+
+[Service]
+Type=oneshot
+
+# Als Root ausfuehren (fuer vollstaendigen Systemzugriff)
+User=root
+Group=root
+
+# Umgebungsvariablen
+Environment="MCI_AUDIT_REPORT=/var/log/mci-coaching/security-audit"
+Environment="MCI_AUDIT_VERBOSE=0"
+
+# Audit ausfuehren (Quick-Modus fuer automatische Pruefung)
+ExecStartPre=/usr/bin/mkdir -p /var/log/mci-coaching/security-audit
+ExecStart=/usr/local/bin/mci-security-audit --quick
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=mci-security-audit
+
+# Timeout: 15 Minuten
+TimeoutStartSec=900
+
+# Nice-Level (niedrige Prioritaet)
+Nice=19
+IOSchedulingClass=idle
+
+# Sicherheit (systemd Hardening)
+NoNewPrivileges=yes
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+ReadWritePaths=/var/log/mci-coaching
+
+# Capabilities fuer Audit (minimal erforderlich)
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_NET_ADMIN CAP_AUDIT_READ
+AmbientCapabilities=CAP_DAC_READ_SEARCH CAP_NET_ADMIN CAP_AUDIT_READ
+
+[Install]
+WantedBy=multi-user.target

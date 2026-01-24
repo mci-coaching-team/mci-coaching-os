@@ -1,0 +1,196 @@
+# MCI Coaching OS - AppArmor Profile fuer LibreOffice
+# Enterprise-Level Sandboxing fuer Office-Suite
+#
+# Unterstuetzt: Writer, Calc, Impress, Draw, Base, Math
+#
+# Installation:
+#   sudo cp mci-libreoffice /etc/apparmor.d/
+#   sudo apparmor_parser -r /etc/apparmor.d/mci-libreoffice
+#
+# DSGVO-Hinweis: LibreOffice hat Zugriff auf Dokumente-Ordner
+# aber keinen Netzwerk- oder System-Zugriff.
+
+abi <abi/3.0>,
+#include <tunables/global>
+
+profile mci-libreoffice /usr/lib/libreoffice/program/soffice.bin flags=(enforce) {
+  #include <abstractions/base>
+  #include <abstractions/fonts>
+  #include <abstractions/freedesktop.org>
+  #include <abstractions/gnome>
+  #include <abstractions/X>
+  #include <abstractions/dbus-session>
+  #include <abstractions/nameservice>
+  #include <abstractions/ssl_certs>
+
+  # ============================================
+  # LIBREOFFICE BINARIES UND RESSOURCEN
+  # ============================================
+  /usr/lib/libreoffice/** rm,
+  /usr/lib/libreoffice/program/soffice.bin mrix,
+  /usr/lib/libreoffice/program/oosplash mrix,
+  /usr/lib/libreoffice/program/unopkg.bin mrix,
+  /usr/lib/libreoffice/program/javaldx mrix,
+
+  # Shared Libraries
+  /usr/lib/x86_64-linux-gnu/** rm,
+  /lib/x86_64-linux-gnu/** rm,
+
+  # Java (fuer Base und einige Extensions)
+  /usr/lib/jvm/** rm,
+  /etc/java*/** r,
+
+  # ============================================
+  # BENUTZER-KONFIGURATION
+  # ============================================
+  owner @{HOME}/.config/libreoffice/ rw,
+  owner @{HOME}/.config/libreoffice/** rwk,
+
+  # Templates und Backups
+  owner @{HOME}/.config/libreoffice/*/user/backup/** rwk,
+
+  # Cache
+  owner @{HOME}/.cache/libreoffice/ rw,
+  owner @{HOME}/.cache/libreoffice/** rwk,
+
+  # ============================================
+  # DOKUMENTEN-VERZEICHNISSE (ERLAUBT)
+  # ============================================
+  # Dokumente-Ordner - Hauptarbeitsbereich
+  owner @{HOME}/Dokumente/ rw,
+  owner @{HOME}/Dokumente/** rwk,
+  owner @{HOME}/Documents/ rw,
+  owner @{HOME}/Documents/** rwk,
+
+  # Downloads - fuer heruntergeladene Dokumente
+  owner @{HOME}/Downloads/ rw,
+  owner @{HOME}/Downloads/** rwk,
+
+  # Desktop/Schreibtisch - schneller Zugriff
+  owner @{HOME}/Desktop/ rw,
+  owner @{HOME}/Desktop/** rwk,
+  owner @{HOME}/Schreibtisch/ rw,
+  owner @{HOME}/Schreibtisch/** rwk,
+
+  # Vorlagen
+  owner @{HOME}/Vorlagen/ rw,
+  owner @{HOME}/Vorlagen/** rwk,
+  owner @{HOME}/Templates/ rw,
+  owner @{HOME}/Templates/** rwk,
+
+  # Projekte (Enterprise-Nutzung)
+  owner @{HOME}/Projekte/ rw,
+  owner @{HOME}/Projekte/** rwk,
+  owner @{HOME}/Projects/ rw,
+  owner @{HOME}/Projects/** rwk,
+
+  # ============================================
+  # SYSTEM-RESSOURCEN (NUR LESEN)
+  # ============================================
+  /usr/share/libreoffice/** r,
+  /usr/share/fonts/** r,
+  /usr/share/icons/** r,
+  /usr/share/mime/** r,
+  /usr/share/hunspell/** r,
+  /usr/share/hyphen/** r,
+  /usr/share/mythes/** r,
+  /usr/share/color/icc/** r,
+
+  # Drucker-Support
+  /etc/cups/client.conf r,
+  /etc/cups/lpoptions r,
+  owner @{HOME}/.cups/lpoptions rw,
+
+  # ============================================
+  # TEMP-VERZEICHNISSE
+  # ============================================
+  /tmp/ r,
+  owner /tmp/lu* rwk,
+  owner /tmp/.~lock.* rwk,
+  owner /var/tmp/libreoffice-* rwk,
+
+  # ============================================
+  # PROZESS-INFORMATIONEN
+  # ============================================
+  @{PROC}/@{pid}/fd/ r,
+  @{PROC}/@{pid}/maps r,
+  @{PROC}/@{pid}/stat r,
+  @{PROC}/@{pid}/status r,
+  @{PROC}/sys/kernel/random/uuid r,
+  /etc/machine-id r,
+  /var/lib/dbus/machine-id r,
+
+  # ============================================
+  # NETZWERK (SEHR EINGESCHRAENKT)
+  # ============================================
+  # Nur fuer Updates und Online-Hilfe
+  # Kein allgemeiner Internetzugriff!
+  # network inet stream,  # Auskommentiert = kein Netzwerk
+
+  # Optional: Lokales Netzwerk fuer Drucker
+  network unix stream,
+
+  # ============================================
+  # DENY - SICHERHEITS-AUSSCHLUESSE
+  # ============================================
+  # Sensible Systemdateien
+  deny /etc/shadow r,
+  deny /etc/passwd w,
+  deny /etc/sudoers r,
+  deny /etc/sudoers.d/** r,
+
+  # SSH und GPG Schluessel
+  deny @{HOME}/.ssh/** rw,
+  deny @{HOME}/.gnupg/** rw,
+  deny @{HOME}/.password-store/** rw,
+  deny @{HOME}/.local/share/keyrings/** rw,
+
+  # Shell-Konfigurationen
+  deny @{HOME}/.bashrc rw,
+  deny @{HOME}/.bash_history r,
+  deny @{HOME}/.profile rw,
+  deny @{HOME}/.zshrc rw,
+  deny @{HOME}/.zsh_history r,
+  deny @{HOME}/.config/autostart/** w,
+
+  # Medien-Verzeichnisse (nicht fuer Office relevant)
+  deny @{HOME}/Bilder/** w,
+  deny @{HOME}/Pictures/** w,
+  deny @{HOME}/Videos/** w,
+  deny @{HOME}/Musik/** w,
+  deny @{HOME}/Music/** w,
+
+  # Browser-Profile
+  deny @{HOME}/.mozilla/** rw,
+  deny @{HOME}/.config/chromium/** rw,
+  deny @{HOME}/.config/google-chrome/** rw,
+
+  # Root und Boot
+  deny /root/** rw,
+  deny /boot/** rw,
+
+  # ============================================
+  # SIGNAL-HANDLING
+  # ============================================
+  signal send peer=mci-libreoffice,
+  signal receive peer=mci-libreoffice,
+}
+
+# Separate Profile fuer einzelne LO-Komponenten
+profile mci-libreoffice-writer /usr/bin/lowriter flags=(enforce) {
+  #include <abstractions/base>
+  /usr/lib/libreoffice/program/soffice.bin Px -> mci-libreoffice,
+  /usr/lib/libreoffice/** r,
+}
+
+profile mci-libreoffice-calc /usr/bin/localc flags=(enforce) {
+  #include <abstractions/base>
+  /usr/lib/libreoffice/program/soffice.bin Px -> mci-libreoffice,
+  /usr/lib/libreoffice/** r,
+}
+
+profile mci-libreoffice-impress /usr/bin/loimpress flags=(enforce) {
+  #include <abstractions/base>
+  /usr/lib/libreoffice/program/soffice.bin Px -> mci-libreoffice,
+  /usr/lib/libreoffice/** r,
+}

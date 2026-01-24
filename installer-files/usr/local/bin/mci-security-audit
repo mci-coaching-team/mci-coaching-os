@@ -1,0 +1,510 @@
+#!/bin/bash
+# ============================================================================
+# MCI COACHING OS - Security Audit Tool
+# ============================================================================
+# Fuehrt automatisierte Sicherheitspruefungen durch und erstellt Berichte.
+# Kann manuell oder via systemd-Timer ausgefuehrt werden.
+#
+# Copyright (C) 2026 Meik Cierpka
+# Lizenz: GNU General Public License v3
+#
+# ============================================================================
+# FUER SCHUELER: Was ist ein Security Audit?
+# ============================================================================
+# Ein Security Audit ist wie eine Gesundheitspruefung fuer deinen Computer.
+# Es prueft, ob alles sicher konfiguriert ist und keine Schwachstellen
+# vorhanden sind. Wie ein Arzt, der nach Anzeichen von Krankheiten sucht.
+# ============================================================================
+
+set -euo pipefail
+
+# ============================================================================
+# KONFIGURATION
+# ============================================================================
+
+VERSION="1.0.0"
+SCRIPT_NAME="mci-security-audit"
+
+# Farben
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m'
+
+# Report-Verzeichnis
+REPORT_DIR="${MCI_AUDIT_REPORT:-/var/log/mci-coaching/security-audit}"
+REPORT_FILE="${REPORT_DIR}/audit-$(date +%Y%m%d-%H%M%S).log"
+SUMMARY_FILE="${REPORT_DIR}/audit-latest.summary"
+
+# Verbose-Modus
+VERBOSE="${MCI_AUDIT_VERBOSE:-0}"
+
+# Zaehler
+CHECKS_PASSED=0
+CHECKS_FAILED=0
+CHECKS_WARNING=0
+
+# ============================================================================
+# HILFSFUNKTIONEN
+# ============================================================================
+
+log() {
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "$REPORT_FILE"
+}
+
+pass() {
+    echo -e "${GREEN}[PASS]${NC} $*" | tee -a "$REPORT_FILE"
+    ((CHECKS_PASSED++)) || true
+}
+
+fail() {
+    echo -e "${RED}[FAIL]${NC} $*" | tee -a "$REPORT_FILE"
+    ((CHECKS_FAILED++)) || true
+}
+
+warn() {
+    echo -e "${YELLOW}[WARN]${NC} $*" | tee -a "$REPORT_FILE"
+    ((CHECKS_WARNING++)) || true
+}
+
+info() {
+    echo -e "${BLUE}[INFO]${NC} $*" | tee -a "$REPORT_FILE"
+}
+
+section() {
+    echo "" | tee -a "$REPORT_FILE"
+    echo "============================================================================" | tee -a "$REPORT_FILE"
+    echo " $*" | tee -a "$REPORT_FILE"
+    echo "============================================================================" | tee -a "$REPORT_FILE"
+}
+
+show_help() {
+    cat << EOF
+MCI Coaching OS - Security Audit Tool v${VERSION}
+
+Verwendung: $SCRIPT_NAME [OPTIONEN]
+
+Optionen:
+  -h, --help        Diese Hilfe anzeigen
+  -v, --verbose     Ausfuehrliche Ausgabe
+  -q, --quick       Schneller Check (nur kritische Pruefungen)
+  -f, --full        Vollstaendiger Audit (alle Pruefungen)
+  --json            Ausgabe im JSON-Format
+  --report          Nur letzten Bericht anzeigen
+
+Beispiele:
+  $SCRIPT_NAME              # Standard-Audit
+  $SCRIPT_NAME --quick      # Schneller Check
+  $SCRIPT_NAME --report     # Letzten Bericht anzeigen
+
+Berichte werden gespeichert in: ${REPORT_DIR}/
+EOF
+}
+
+# ============================================================================
+# SICHERHEITSPRUEFUNGEN
+# ============================================================================
+
+check_root_permissions() {
+    section "Root-Berechtigungen und SUID-Dateien"
+
+    # Root-Login deaktiviert?
+    if grep -q "^PermitRootLogin no" /etc/ssh/sshd_config 2>/dev/null; then
+        pass "SSH Root-Login ist deaktiviert"
+    elif grep -q "^PermitRootLogin" /etc/ssh/sshd_config 2>/dev/null; then
+        warn "SSH Root-Login ist nicht explizit deaktiviert"
+    else
+        info "SSH-Server nicht installiert oder konfiguriert"
+    fi
+
+    # SUID-Dateien zaehlen
+    local suid_count
+    suid_count=$(find /usr -type f -perm -4000 2>/dev/null | wc -l)
+    if [ "$suid_count" -lt 50 ]; then
+        pass "SUID-Dateien: $suid_count (akzeptabel)"
+    else
+        warn "SUID-Dateien: $suid_count (viele SUID-Dateien gefunden)"
+    fi
+}
+
+check_firewall() {
+    section "Firewall-Konfiguration"
+
+    # UFW aktiv?
+    if command -v ufw &> /dev/null; then
+        if ufw status 2>/dev/null | grep -q "Status: active"; then
+            pass "UFW Firewall ist aktiv"
+
+            # Default-Policy pruefen
+            if ufw status verbose 2>/dev/null | grep -q "Default: deny (incoming)"; then
+                pass "UFW blockiert eingehende Verbindungen standardmaessig"
+            else
+                warn "UFW: Eingehende Verbindungen nicht standardmaessig blockiert"
+            fi
+        else
+            fail "UFW Firewall ist nicht aktiv"
+        fi
+    else
+        # nftables pruefen
+        if systemctl is-active nftables &>/dev/null; then
+            pass "nftables Firewall ist aktiv"
+        else
+            fail "Keine Firewall (UFW/nftables) aktiv"
+        fi
+    fi
+}
+
+check_apparmor() {
+    section "AppArmor Mandatory Access Control"
+
+    if command -v aa-status &> /dev/null; then
+        if aa-status --enabled 2>/dev/null; then
+            pass "AppArmor ist aktiviert"
+
+            # Profile zaehlen
+            local enforce_count
+            local complain_count
+            enforce_count=$(aa-status 2>/dev/null | grep "profiles are in enforce mode" | awk '{print $1}')
+            complain_count=$(aa-status 2>/dev/null | grep "profiles are in complain mode" | awk '{print $1}')
+
+            info "AppArmor Profile: $enforce_count enforce, $complain_count complain"
+
+            if [ "${enforce_count:-0}" -gt 20 ]; then
+                pass "Ausreichend AppArmor-Profile im Enforce-Modus"
+            else
+                warn "Wenige AppArmor-Profile im Enforce-Modus ($enforce_count)"
+            fi
+        else
+            fail "AppArmor ist nicht aktiviert"
+        fi
+    else
+        warn "AppArmor ist nicht installiert"
+    fi
+}
+
+check_kernel_hardening() {
+    section "Kernel-Haertung (Sysctl)"
+
+    # ASLR
+    local aslr
+    aslr=$(cat /proc/sys/kernel/randomize_va_space 2>/dev/null || echo "0")
+    if [ "$aslr" = "2" ]; then
+        pass "ASLR ist auf Maximum (2)"
+    else
+        fail "ASLR ist nicht auf Maximum (aktuell: $aslr, erwartet: 2)"
+    fi
+
+    # Kernel-Pointer versteckt
+    local kptr
+    kptr=$(cat /proc/sys/kernel/kptr_restrict 2>/dev/null || echo "0")
+    if [ "$kptr" -ge 1 ]; then
+        pass "Kernel-Pointer sind geschuetzt (kptr_restrict=$kptr)"
+    else
+        warn "Kernel-Pointer sind nicht geschuetzt"
+    fi
+
+    # ptrace eingeschraenkt
+    local ptrace
+    ptrace=$(cat /proc/sys/kernel/yama/ptrace_scope 2>/dev/null || echo "0")
+    if [ "$ptrace" -ge 1 ]; then
+        pass "ptrace ist eingeschraenkt (scope=$ptrace)"
+    else
+        warn "ptrace ist nicht eingeschraenkt"
+    fi
+
+    # SYN Cookies
+    local syncookies
+    syncookies=$(cat /proc/sys/net/ipv4/tcp_syncookies 2>/dev/null || echo "0")
+    if [ "$syncookies" = "1" ]; then
+        pass "SYN Cookies sind aktiviert"
+    else
+        fail "SYN Cookies sind nicht aktiviert"
+    fi
+
+    # Reverse Path Filter
+    local rpf
+    rpf=$(cat /proc/sys/net/ipv4/conf/all/rp_filter 2>/dev/null || echo "0")
+    if [ "$rpf" -ge 1 ]; then
+        pass "Reverse Path Filter ist aktiv (rp_filter=$rpf)"
+    else
+        warn "Reverse Path Filter ist nicht aktiv"
+    fi
+}
+
+check_password_policy() {
+    section "Passwort-Richtlinien"
+
+    # PAM pwquality
+    if [ -f /etc/security/pwquality.conf ]; then
+        pass "pwquality Passwort-Richtlinien konfiguriert"
+
+        # Mindestlaenge pruefen
+        local minlen
+        minlen=$(grep -E "^minlen" /etc/security/pwquality.conf 2>/dev/null | awk -F= '{print $2}' | tr -d ' ')
+        if [ "${minlen:-0}" -ge 12 ]; then
+            pass "Passwort-Mindestlaenge: $minlen Zeichen"
+        else
+            warn "Passwort-Mindestlaenge: ${minlen:-nicht gesetzt} (empfohlen: 12+)"
+        fi
+    else
+        warn "pwquality nicht konfiguriert"
+    fi
+
+    # Shadow-Datei Berechtigungen
+    if [ "$(stat -c %a /etc/shadow 2>/dev/null)" = "640" ] || [ "$(stat -c %a /etc/shadow 2>/dev/null)" = "600" ]; then
+        pass "Shadow-Datei hat korrekte Berechtigungen"
+    else
+        fail "Shadow-Datei hat unsichere Berechtigungen"
+    fi
+}
+
+check_services() {
+    section "Sicherheitsdienste"
+
+    # Fail2Ban
+    if systemctl is-active fail2ban &>/dev/null; then
+        pass "Fail2Ban ist aktiv"
+        local jails
+        jails=$(fail2ban-client status 2>/dev/null | grep "Jail list" | sed 's/.*://;s/,/ /g' | wc -w)
+        info "Aktive Fail2Ban-Jails: $jails"
+    else
+        warn "Fail2Ban ist nicht aktiv"
+    fi
+
+    # auditd
+    if systemctl is-active auditd &>/dev/null; then
+        pass "auditd (Audit-Daemon) ist aktiv"
+    else
+        warn "auditd ist nicht aktiv (DSGVO-Logging)"
+    fi
+
+    # ClamAV
+    if systemctl is-active clamav-daemon &>/dev/null; then
+        pass "ClamAV Antivirus ist aktiv"
+    else
+        info "ClamAV ist nicht aktiv (optional)"
+    fi
+
+    # unattended-upgrades
+    if systemctl is-active unattended-upgrades &>/dev/null; then
+        pass "Automatische Sicherheitsupdates sind aktiv"
+    else
+        warn "Automatische Sicherheitsupdates sind nicht aktiv"
+    fi
+}
+
+check_updates() {
+    section "System-Updates"
+
+    # Letzte apt-cache Aktualisierung
+    local apt_update_file="/var/cache/apt/pkgcache.bin"
+    if [ -f "$apt_update_file" ]; then
+        local age_days
+        age_days=$(( ($(date +%s) - $(stat -c %Y "$apt_update_file")) / 86400 ))
+        if [ "$age_days" -lt 7 ]; then
+            pass "Paketlisten sind aktuell ($age_days Tage alt)"
+        else
+            warn "Paketlisten sind $age_days Tage alt (apt update empfohlen)"
+        fi
+    fi
+
+    # Upgradbare Pakete zaehlen
+    local upgradable
+    upgradable=$(apt list --upgradable 2>/dev/null | grep -c upgradable || echo "0")
+    if [ "$upgradable" -eq 0 ]; then
+        pass "Alle Pakete sind aktuell"
+    else
+        warn "$upgradable Pakete koennen aktualisiert werden"
+    fi
+}
+
+check_open_ports() {
+    section "Offene Netzwerk-Ports"
+
+    # Nur lokale Dienste erlaubt
+    local external_ports
+    external_ports=$(ss -tlnp 2>/dev/null | grep -v "127.0.0.1" | grep -v "::1" | grep LISTEN | wc -l)
+
+    if [ "$external_ports" -eq 0 ]; then
+        pass "Keine extern erreichbaren Ports (ausser Firewall-Regeln)"
+    else
+        info "Extern erreichbare Ports: $external_ports"
+        if [ "$VERBOSE" = "1" ]; then
+            ss -tlnp 2>/dev/null | grep -v "127.0.0.1" | grep -v "::1" | grep LISTEN | tee -a "$REPORT_FILE"
+        fi
+    fi
+}
+
+check_filesystem_security() {
+    section "Dateisystem-Sicherheit"
+
+    # /tmp mit noexec?
+    if mount | grep -q "/tmp.*noexec"; then
+        pass "/tmp ist mit noexec gemountet"
+    else
+        info "/tmp ist ohne noexec (fuer einige Anwendungen noetig)"
+    fi
+
+    # World-writable Verzeichnisse (ausser /tmp)
+    local world_writable
+    world_writable=$(find /usr /etc -type d -perm -0002 2>/dev/null | grep -v "/tmp" | head -5 | wc -l)
+    if [ "$world_writable" -eq 0 ]; then
+        pass "Keine unerwarteten world-writable Verzeichnisse"
+    else
+        warn "World-writable Verzeichnisse gefunden: $world_writable"
+    fi
+}
+
+# ============================================================================
+# BERICHT ERSTELLEN
+# ============================================================================
+
+create_summary() {
+    local total=$((CHECKS_PASSED + CHECKS_FAILED + CHECKS_WARNING))
+    local score=0
+
+    if [ "$total" -gt 0 ]; then
+        score=$(( (CHECKS_PASSED * 100) / total ))
+    fi
+
+    section "ZUSAMMENFASSUNG"
+
+    echo "" | tee -a "$REPORT_FILE"
+    echo "Geprueft:   $total Checks" | tee -a "$REPORT_FILE"
+    echo "Bestanden:  $CHECKS_PASSED" | tee -a "$REPORT_FILE"
+    echo "Warnungen:  $CHECKS_WARNING" | tee -a "$REPORT_FILE"
+    echo "Fehler:     $CHECKS_FAILED" | tee -a "$REPORT_FILE"
+    echo "" | tee -a "$REPORT_FILE"
+    echo "Security Score: ${score}%" | tee -a "$REPORT_FILE"
+    echo "" | tee -a "$REPORT_FILE"
+
+    # Bewertung
+    if [ "$score" -ge 90 ]; then
+        echo -e "${GREEN}Bewertung: AUSGEZEICHNET${NC}" | tee -a "$REPORT_FILE"
+    elif [ "$score" -ge 75 ]; then
+        echo -e "${GREEN}Bewertung: GUT${NC}" | tee -a "$REPORT_FILE"
+    elif [ "$score" -ge 50 ]; then
+        echo -e "${YELLOW}Bewertung: VERBESSERUNGSWUERDIG${NC}" | tee -a "$REPORT_FILE"
+    else
+        echo -e "${RED}Bewertung: KRITISCH${NC}" | tee -a "$REPORT_FILE"
+    fi
+
+    # Summary-Datei aktualisieren
+    cat > "$SUMMARY_FILE" << EOF
+# MCI Security Audit - Letzter Bericht
+# Datum: $(date '+%Y-%m-%d %H:%M:%S')
+SCORE=$score
+PASSED=$CHECKS_PASSED
+WARNINGS=$CHECKS_WARNING
+FAILED=$CHECKS_FAILED
+TOTAL=$total
+REPORT=$REPORT_FILE
+EOF
+}
+
+show_last_report() {
+    if [ -f "$SUMMARY_FILE" ]; then
+        echo ""
+        echo "Letzter Security Audit:"
+        echo "========================"
+        cat "$SUMMARY_FILE"
+        echo ""
+
+        # shellcheck source=/dev/null
+        source "$SUMMARY_FILE"
+        if [ -f "$REPORT" ]; then
+            echo "Vollstaendiger Bericht: $REPORT"
+        fi
+    else
+        echo "Noch kein Audit durchgefuehrt."
+        echo "Starte mit: $SCRIPT_NAME"
+    fi
+}
+
+# ============================================================================
+# HAUPTPROGRAMM
+# ============================================================================
+
+main() {
+    local mode="full"
+    local output_json=0
+
+    # Argumente parsen
+    while [[ $# -gt 0 ]]; do
+        case $1 in
+            -h|--help)
+                show_help
+                exit 0
+                ;;
+            -v|--verbose)
+                VERBOSE=1
+                shift
+                ;;
+            -q|--quick)
+                mode="quick"
+                shift
+                ;;
+            -f|--full)
+                mode="full"
+                shift
+                ;;
+            --json)
+                output_json=1
+                shift
+                ;;
+            --report)
+                show_last_report
+                exit 0
+                ;;
+            *)
+                echo "Unbekannte Option: $1"
+                show_help
+                exit 1
+                ;;
+        esac
+    done
+
+    # Report-Verzeichnis erstellen
+    mkdir -p "$REPORT_DIR"
+
+    # Header
+    echo "" > "$REPORT_FILE"
+    log "MCI Coaching OS - Security Audit"
+    log "Version: $VERSION"
+    log "Datum: $(date '+%Y-%m-%d %H:%M:%S')"
+    log "Hostname: $(hostname)"
+    log "Modus: $mode"
+
+    # Pruefungen durchfuehren
+    check_firewall
+    check_apparmor
+    check_kernel_hardening
+    check_password_policy
+    check_services
+
+    if [ "$mode" = "full" ]; then
+        check_root_permissions
+        check_updates
+        check_open_ports
+        check_filesystem_security
+    fi
+
+    # Zusammenfassung
+    create_summary
+
+    echo ""
+    echo "Bericht gespeichert: $REPORT_FILE"
+
+    # Exit-Code basierend auf Fehlern
+    if [ "$CHECKS_FAILED" -gt 0 ]; then
+        exit 1
+    elif [ "$CHECKS_WARNING" -gt 3 ]; then
+        exit 2
+    else
+        exit 0
+    fi
+}
+
+# Skript starten
+main "$@"

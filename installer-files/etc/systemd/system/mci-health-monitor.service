@@ -1,0 +1,81 @@
+# ============================================================================
+# MCI Coaching OS - Health Monitor Service
+# ============================================================================
+# Kontinuierliche System-Ueberwachung mit Warnungen bei Problemen.
+#
+# Copyright (C) 2026 Meik Cierpka
+# Lizenz: GNU General Public License v3
+# ============================================================================
+
+[Unit]
+Description=MCI Coaching OS - System-Gesundheitsmonitor
+Documentation=man:mci-health-monitor(1)
+
+After=multi-user.target
+Wants=network-online.target
+
+# Abhaengigkeiten
+Requires=dbus.service
+After=dbus.service
+
+[Service]
+Type=simple
+
+# Benutzer und Gruppe
+User=root
+Group=root
+
+# Umgebungsvariablen
+Environment="MCI_HEALTH_INTERVAL=300"
+Environment="MCI_HEALTH_LOG=/var/log/mci-coaching/health.log"
+
+# Verzeichnisse vorbereiten
+ExecStartPre=/usr/bin/mkdir -p /var/log/mci-coaching
+
+# Hauptprozess
+ExecStart=/usr/local/bin/mci-health-monitor
+
+# Reload-Kommando
+ExecReload=/bin/kill -HUP $MAINPID
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=mci-health-monitor
+
+# Neustart bei Fehler
+Restart=always
+RestartSec=60
+
+# Watchdog (alle 10 Minuten)
+WatchdogSec=600
+
+# Resource-Limits
+MemoryMax=128M
+CPUQuota=5%
+
+# Sicherheit (systemd Hardening)
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+ReadWritePaths=/var/log/mci-coaching
+
+# Capabilities (minimal erforderlich)
+CapabilityBoundingSet=CAP_SYS_PTRACE CAP_NET_ADMIN CAP_DAC_READ_SEARCH
+AmbientCapabilities=CAP_SYS_PTRACE CAP_NET_ADMIN CAP_DAC_READ_SEARCH
+
+[Install]
+WantedBy=multi-user.target

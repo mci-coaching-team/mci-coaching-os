@@ -1,0 +1,35 @@
+# ============================================================================
+# MCI Coaching OS - Backup Timer (User)
+# ============================================================================
+# Loest taegliches automatisches Backup um 12:00 Uhr aus.
+#
+# Aktivieren:
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now mci-backup.timer
+#
+# Copyright (C) 2026 Meik Cierpka
+# Lizenz: GNU General Public License v3
+# ============================================================================
+
+[Unit]
+Description=MCI Coaching OS - Taegliches Backup
+Documentation=man:mci-backup(1)
+
+[Timer]
+# Taeglich um 12:00 Uhr (Mittagspause)
+OnCalendar=*-*-* 12:00:00
+
+# Zufaellige Verzoegerung bis zu 1 Stunde
+RandomizedDelaySec=3600
+
+# Nachholen verpasster Ausfuehrungen
+Persistent=yes
+
+# Genauigkeit: 5 Minuten reicht
+AccuracySec=300
+
+# Timer-Unit
+Unit=mci-backup.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,199 @@
+# MCI Coaching OS - AppArmor Profile fuer Thunderbird
+# Enterprise-Level Sandboxing fuer E-Mail-Client
+#
+# Installation:
+#   sudo cp mci-thunderbird /etc/apparmor.d/
+#   sudo apparmor_parser -r /etc/apparmor.d/mci-thunderbird
+#
+# DSGVO-Hinweis: E-Mails enthalten oft personenbezogene Daten.
+# Dieses Profil schuetzt den E-Mail-Verkehr und Anhaenge.
+
+abi <abi/3.0>,
+#include <tunables/global>
+
+profile mci-thunderbird /usr/lib/thunderbird/thunderbird flags=(enforce) {
+  #include <abstractions/base>
+  #include <abstractions/audio>
+  #include <abstractions/dbus-session>
+  #include <abstractions/fonts>
+  #include <abstractions/freedesktop.org>
+  #include <abstractions/gnome>
+  #include <abstractions/ibus>
+  #include <abstractions/nameservice>
+  #include <abstractions/ssl_certs>
+  #include <abstractions/video>
+  #include <abstractions/X>
+
+  # ============================================
+  # THUNDERBIRD BINARIES
+  # ============================================
+  /usr/lib/thunderbird/** rm,
+  /usr/lib/thunderbird/thunderbird mrix,
+  /usr/lib/thunderbird/thunderbird-bin mrix,
+
+  # Shared Libraries
+  /usr/lib/x86_64-linux-gnu/** rm,
+  /lib/x86_64-linux-gnu/** rm,
+
+  # ============================================
+  # BENUTZER-PROFIL
+  # ============================================
+  owner @{HOME}/.thunderbird/ rw,
+  owner @{HOME}/.thunderbird/** rwk,
+
+  # Cache
+  owner @{HOME}/.cache/thunderbird/ rw,
+  owner @{HOME}/.cache/thunderbird/** rwk,
+
+  # GnuPG fuer E-Mail-Verschluesselung (WICHTIG!)
+  owner @{HOME}/.gnupg/ r,
+  owner @{HOME}/.gnupg/gpg.conf r,
+  owner @{HOME}/.gnupg/pubring.kbx r,
+  owner @{HOME}/.gnupg/trustdb.gpg r,
+  owner @{HOME}/.gnupg/private-keys-v1.d/ r,
+  owner @{HOME}/.gnupg/private-keys-v1.d/** r,
+  owner @{HOME}/.gnupg/S.gpg-agent rw,
+  owner @{HOME}/.gnupg/random_seed rw,
+  /usr/bin/gpg mrix,
+  /usr/bin/gpg2 mrix,
+  /usr/bin/gpgconf mrix,
+  /usr/bin/gpg-agent mrix,
+
+  # ============================================
+  # ANHANGS-VERZEICHNISSE (ERLAUBT)
+  # ============================================
+  # Downloads - Standard fuer Anhaenge
+  owner @{HOME}/Downloads/ rw,
+  owner @{HOME}/Downloads/** rwk,
+
+  # Desktop - schneller Zugriff
+  owner @{HOME}/Desktop/ rw,
+  owner @{HOME}/Desktop/** rw,
+  owner @{HOME}/Schreibtisch/ rw,
+  owner @{HOME}/Schreibtisch/** rw,
+
+  # Dokumente - fuer Anhaenge aus Dokumenten
+  owner @{HOME}/Dokumente/ rw,
+  owner @{HOME}/Dokumente/** rw,
+  owner @{HOME}/Documents/ rw,
+  owner @{HOME}/Documents/** rw,
+
+  # ============================================
+  # NETZWERK (E-MAIL-PROTOKOLLE)
+  # ============================================
+  network inet stream,   # IMAP, SMTP, POP3
+  network inet6 stream,  # IPv6 Support
+  network inet dgram,    # DNS
+  network inet6 dgram,
+
+  # ============================================
+  # HARDWARE-ZUGRIFF
+  # ============================================
+  # GPU fuer Rendering
+  /dev/dri/ r,
+  /dev/dri/** rw,
+  @{sys}/devices/pci**/drm/** r,
+
+  # Audio fuer Benachrichtigungen
+  /dev/snd/ r,
+  /dev/snd/** rw,
+  owner /run/user/*/pulse/ r,
+  owner /run/user/*/pulse/** rw,
+
+  # ============================================
+  # TEMP-VERZEICHNISSE
+  # ============================================
+  /tmp/ r,
+  owner /tmp/thunderbird* rwk,
+  owner /tmp/.org.chromium.Chromium.* rwk,  # Fuer eingebetteten Chromium
+  owner /dev/shm/org.* rwk,
+
+  # ============================================
+  # SYSTEM-INFORMATIONEN
+  # ============================================
+  /etc/machine-id r,
+  /var/lib/dbus/machine-id r,
+  /etc/timezone r,
+  /etc/localtime r,
+  /usr/share/zoneinfo/** r,
+
+  # Mime-Types
+  /usr/share/mime/** r,
+  /usr/share/applications/** r,
+
+  # ============================================
+  # PROZESS-INFORMATIONEN
+  # ============================================
+  @{PROC}/@{pid}/fd/ r,
+  @{PROC}/@{pid}/maps r,
+  @{PROC}/@{pid}/stat r,
+  @{PROC}/@{pid}/statm r,
+  @{PROC}/@{pid}/status r,
+  @{PROC}/@{pid}/task/ r,
+  @{PROC}/@{pid}/task/*/stat r,
+  @{PROC}/sys/kernel/random/uuid r,
+
+  # ============================================
+  # EXTERNE PROGRAMME (MIT EINSCHRAENKUNGEN)
+  # ============================================
+  # PDF-Viewer fuer Anhaenge
+  /usr/bin/evince Px,
+  /usr/bin/okular Px,
+  /usr/bin/xdg-open Px,
+
+  # Standard-Browser fuer Links
+  /usr/bin/firefox Px,
+  /usr/bin/chromium Px,
+  /usr/bin/chromium-browser Px,
+
+  # LibreOffice fuer Office-Anhaenge
+  /usr/bin/libreoffice Px,
+  /usr/bin/lowriter Px,
+  /usr/bin/localc Px,
+
+  # ============================================
+  # DENY - SICHERHEITS-AUSSCHLUESSE
+  # ============================================
+  # Sensible Systemdateien
+  deny /etc/shadow r,
+  deny /etc/passwd w,
+  deny /etc/sudoers r,
+  deny /etc/sudoers.d/** r,
+
+  # SSH-Schluessel (separat von GPG!)
+  deny @{HOME}/.ssh/** rw,
+
+  # Shell-Konfigurationen
+  deny @{HOME}/.bashrc rw,
+  deny @{HOME}/.bash_history r,
+  deny @{HOME}/.profile rw,
+  deny @{HOME}/.zshrc rw,
+  deny @{HOME}/.zsh_history r,
+  deny @{HOME}/.config/autostart/** w,
+
+  # Medien-Verzeichnisse
+  deny @{HOME}/Bilder/** w,
+  deny @{HOME}/Pictures/** w,
+  deny @{HOME}/Videos/** w,
+  deny @{HOME}/Musik/** w,
+  deny @{HOME}/Music/** w,
+
+  # Browser-Profile (Thunderbird soll nicht darauf zugreifen)
+  deny @{HOME}/.mozilla/** rw,
+  deny @{HOME}/.config/chromium/** rw,
+  deny @{HOME}/.config/google-chrome/** rw,
+
+  # Passwort-Manager
+  deny @{HOME}/.password-store/** rw,
+  deny @{HOME}/.local/share/keyrings/** w,
+
+  # Root und Boot
+  deny /root/** rw,
+  deny /boot/** rw,
+
+  # ============================================
+  # SIGNALE
+  # ============================================
+  signal send peer=mci-thunderbird,
+  signal receive peer=mci-thunderbird,
+}

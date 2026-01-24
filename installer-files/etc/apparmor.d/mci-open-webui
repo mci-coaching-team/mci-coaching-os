@@ -1,0 +1,50 @@
+# MCI Coaching OS - AppArmor Profile fuer Open WebUI (Podman Container)
+# Beschraenkt den Podman-Container auf notwendige Ressourcen
+#
+# Installation:
+#   sudo cp mci-open-webui /etc/apparmor.d/
+#   sudo apparmor_parser -r /etc/apparmor.d/mci-open-webui
+
+#include <tunables/global>
+
+profile mci-open-webui flags=(enforce) {
+  #include <abstractions/base>
+  #include <abstractions/nameservice>
+
+  # Container Runtime (Podman)
+  /usr/bin/podman ix,
+  /usr/bin/conmon ix,
+  /usr/bin/crun ix,
+
+  # Container-Daten
+  owner @{HOME}/.local/share/containers/** rwk,
+  owner /run/user/*/containers/** rwk,
+
+  # Open WebUI Volumes
+  owner @{HOME}/.open-webui/ rw,
+  owner @{HOME}/.open-webui/** rwk,
+
+  # Netzwerk
+  network inet stream,
+  network inet6 stream,
+
+  # Container-Namespaces
+  /proc/sys/net/** r,
+  @{PROC}/@{pid}/ns/* r,
+  @{PROC}/@{pid}/uid_map rw,
+  @{PROC}/@{pid}/gid_map rw,
+
+  # Systemressourcen
+  /sys/fs/cgroup/** rw,
+  /dev/null rw,
+  /dev/urandom r,
+
+  # Temp
+  /tmp/ r,
+  owner /tmp/** rwk,
+
+  # Deny
+  deny /etc/shadow r,
+  deny @{HOME}/.ssh/** rw,
+  deny @{HOME}/.gnupg/** rw,
+}

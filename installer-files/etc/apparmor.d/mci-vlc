@@ -1,0 +1,202 @@
+# MCI Coaching OS - AppArmor Profile fuer VLC Media Player
+# Enterprise-Level Sandboxing fuer Media Player
+#
+# Installation:
+#   sudo cp mci-vlc /etc/apparmor.d/
+#   sudo apparmor_parser -r /etc/apparmor.d/mci-vlc
+#
+# DSGVO-Hinweis: VLC hat nur Zugriff auf Medien-Verzeichnisse.
+
+abi <abi/3.0>,
+#include <tunables/global>
+
+profile mci-vlc /usr/bin/vlc flags=(enforce) {
+  #include <abstractions/base>
+  #include <abstractions/audio>
+  #include <abstractions/dbus-session>
+  #include <abstractions/fonts>
+  #include <abstractions/freedesktop.org>
+  #include <abstractions/gnome>
+  #include <abstractions/nameservice>
+  #include <abstractions/video>
+  #include <abstractions/vulkan>
+  #include <abstractions/X>
+
+  # ============================================
+  # VLC BINARIES UND PLUGINS
+  # ============================================
+  /usr/bin/vlc mr,
+  /usr/lib/x86_64-linux-gnu/vlc/** rm,
+  /usr/lib/vlc/** rm,
+
+  # Shared Libraries
+  /usr/lib/x86_64-linux-gnu/** rm,
+  /lib/x86_64-linux-gnu/** rm,
+
+  # ============================================
+  # BENUTZER-KONFIGURATION
+  # ============================================
+  owner @{HOME}/.config/vlc/ rw,
+  owner @{HOME}/.config/vlc/** rwk,
+
+  # Cache
+  owner @{HOME}/.cache/vlc/ rw,
+  owner @{HOME}/.cache/vlc/** rwk,
+
+  # Lokale Daten (Playlists etc.)
+  owner @{HOME}/.local/share/vlc/ rw,
+  owner @{HOME}/.local/share/vlc/** rwk,
+
+  # ============================================
+  # MEDIEN-VERZEICHNISSE (ERLAUBT)
+  # ============================================
+  # Videos
+  owner @{HOME}/Videos/ r,
+  owner @{HOME}/Videos/** r,
+
+  # Musik
+  owner @{HOME}/Musik/ r,
+  owner @{HOME}/Musik/** r,
+  owner @{HOME}/Music/ r,
+  owner @{HOME}/Music/** r,
+
+  # Bilder (fuer Album-Covers etc.)
+  owner @{HOME}/Bilder/ r,
+  owner @{HOME}/Bilder/** r,
+  owner @{HOME}/Pictures/ r,
+  owner @{HOME}/Pictures/** r,
+
+  # Downloads (haeufig Medien)
+  owner @{HOME}/Downloads/ r,
+  owner @{HOME}/Downloads/** r,
+
+  # Desktop
+  owner @{HOME}/Desktop/ r,
+  owner @{HOME}/Desktop/** r,
+  owner @{HOME}/Schreibtisch/ r,
+  owner @{HOME}/Schreibtisch/** r,
+
+  # Externe Medien
+  /media/ r,
+  /media/** r,
+  /mnt/ r,
+  /mnt/** r,
+  /run/media/ r,
+  /run/media/** r,
+
+  # ============================================
+  # HARDWARE-ZUGRIFF
+  # ============================================
+  # GPU / Video-Beschleunigung (VAAPI, VDPAU)
+  /dev/dri/ r,
+  /dev/dri/** rw,
+  /dev/nvidia* rw,
+  /dev/nvidiactl rw,
+  @{sys}/devices/pci**/drm/** r,
+  @{sys}/devices/pci**/{uevent,vendor,device} r,
+  @{sys}/bus/pci/devices/ r,
+
+  # Audio (ALSA, PulseAudio, PipeWire)
+  /dev/snd/ r,
+  /dev/snd/** rw,
+  owner /run/user/*/pulse/ r,
+  owner /run/user/*/pulse/** rw,
+  owner /run/user/*/pipewire-* rw,
+
+  # CD/DVD
+  /dev/sr* r,
+  /dev/cdrom r,
+  /dev/dvd r,
+
+  # ============================================
+  # NETZWERK (FUER STREAMING)
+  # ============================================
+  network inet stream,
+  network inet6 stream,
+  network inet dgram,
+  network inet6 dgram,
+  network netlink raw,
+
+  # ============================================
+  # SYSTEM-RESSOURCEN
+  # ============================================
+  /usr/share/vlc/** r,
+  /usr/share/icons/** r,
+  /usr/share/mime/** r,
+
+  # Fontconfig
+  /etc/fonts/** r,
+  owner @{HOME}/.config/fontconfig/** r,
+
+  # Locale
+  /etc/localtime r,
+  /etc/timezone r,
+  /usr/share/zoneinfo/** r,
+
+  # ============================================
+  # TEMP-VERZEICHNISSE
+  # ============================================
+  /tmp/ r,
+  owner /tmp/vlc* rwk,
+  owner /var/tmp/vlc* rwk,
+  owner /dev/shm/vlc* rwk,
+
+  # ============================================
+  # PROZESS-INFORMATIONEN
+  # ============================================
+  @{PROC}/@{pid}/fd/ r,
+  @{PROC}/@{pid}/maps r,
+  @{PROC}/@{pid}/stat r,
+  @{PROC}/@{pid}/statm r,
+  @{PROC}/@{pid}/status r,
+  @{PROC}/sys/kernel/random/uuid r,
+  /etc/machine-id r,
+  /var/lib/dbus/machine-id r,
+
+  # ============================================
+  # DENY - SICHERHEITS-AUSSCHLUESSE
+  # ============================================
+  # Sensible Systemdateien
+  deny /etc/shadow r,
+  deny /etc/passwd w,
+  deny /etc/sudoers r,
+  deny /etc/sudoers.d/** r,
+
+  # SSH und GPG Schluessel
+  deny @{HOME}/.ssh/** rw,
+  deny @{HOME}/.gnupg/** rw,
+
+  # Shell-Konfigurationen
+  deny @{HOME}/.bashrc rw,
+  deny @{HOME}/.bash_history r,
+  deny @{HOME}/.profile rw,
+  deny @{HOME}/.zshrc rw,
+  deny @{HOME}/.zsh_history r,
+  deny @{HOME}/.config/autostart/** w,
+
+  # Dokumente (VLC braucht keinen Zugriff)
+  deny @{HOME}/Dokumente/** w,
+  deny @{HOME}/Documents/** w,
+
+  # Browser-Profile
+  deny @{HOME}/.mozilla/** rw,
+  deny @{HOME}/.config/chromium/** rw,
+  deny @{HOME}/.config/google-chrome/** rw,
+
+  # Passwort-Manager und Keyrings
+  deny @{HOME}/.password-store/** rw,
+  deny @{HOME}/.local/share/keyrings/** rw,
+
+  # Root und Boot
+  deny /root/** rw,
+  deny /boot/** rw,
+
+  # E-Mail-Daten
+  deny @{HOME}/.thunderbird/** rw,
+
+  # ============================================
+  # SIGNAL-HANDLING
+  # ============================================
+  signal send peer=mci-vlc,
+  signal receive peer=mci-vlc,
+}

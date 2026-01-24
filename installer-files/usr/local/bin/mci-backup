@@ -1,0 +1,429 @@
+#!/bin/bash
+# ============================================================================
+# MCI COACHING OS - Backup Tool
+# ============================================================================
+# Erstellt verschluesselte Backups mit restic.
+# Kann manuell oder automatisch via systemd-Timer ausgefuehrt werden.
+#
+# Copyright (C) 2026 Meik Cierpka
+# Lizenz: GNU General Public License v3
+#
+# ============================================================================
+# FUER SCHUELER: Was ist ein Backup?
+# ============================================================================
+# Ein Backup ist eine Sicherheitskopie deiner wichtigen Dateien.
+# Wenn etwas schief geht (Festplatte kaputt, versehentlich geloescht),
+# kannst du deine Dateien aus dem Backup wiederherstellen.
+#
+# Stell dir vor, du machst regelmaessig Fotos von deinen Heften -
+# wenn du ein Heft verlierst, hast du immer noch die Fotos!
+# ============================================================================
+
+set -euo pipefail
+
+# ============================================================================
+# KONFIGURATION
+# ============================================================================
+
+VERSION="1.0.0"
+SCRIPT_NAME="mci-backup"
+
+# Farben
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m'
+
+# Standard-Pfade
+BACKUP_DIR="${HOME}/.local/share/mci-coaching/backups"
+CONFIG_DIR="${HOME}/.config/mci-coaching"
+CONFIG_FILE="${CONFIG_DIR}/backup.conf"
+PASSWORD_FILE="${CONFIG_DIR}/backup-password"
+LOG_DIR="${HOME}/.local/share/mci-coaching/logs"
+LOG_FILE="${LOG_DIR}/backup-$(date +%Y%m%d).log"
+
+# Standard-Quellen
+DEFAULT_SOURCES=(
+    "${HOME}/Dokumente"
+    "${HOME}/Bilder"
+    "${HOME}/Musik"
+    "${HOME}/Videos"
+    "${HOME}/Desktop"
+)
+
+# Standard-Ausschluesse
+DEFAULT_EXCLUDES=(
+    "*.tmp"
+    "*.cache"
+    "*~"
+    ".Trash*"
+    "node_modules"
+    ".git"
+    "__pycache__"
+    ".venv"
+    ".npm"
+    ".cache"
+)
+
+# Aufbewahrung
+KEEP_DAILY=7
+KEEP_WEEKLY=4
+KEEP_MONTHLY=6
+
+# ============================================================================
+# HILFSFUNKTIONEN
+# ============================================================================
+
+log() {
+    local timestamp
+    timestamp=$(date '+%Y-%m-%d %H:%M:%S')
+    echo "[$timestamp] $*" | tee -a "$LOG_FILE"
+}
+
+info() {
+    echo -e "${BLUE}[INFO]${NC} $*"
+    log "INFO: $*"
+}
+
+success() {
+    echo -e "${GREEN}[OK]${NC} $*"
+    log "SUCCESS: $*"
+}
+
+warn() {
+    echo -e "${YELLOW}[WARN]${NC} $*"
+    log "WARNING: $*"
+}
+
+error() {
+    echo -e "${RED}[ERROR]${NC} $*"
+    log "ERROR: $*"
+}
+
+show_help() {
+    cat << EOF
+MCI Coaching OS - Backup Tool v${VERSION}
+
+Verwendung: $SCRIPT_NAME [BEFEHL] [OPTIONEN]
+
+Befehle:
+  init              Repository initialisieren
+  backup            Backup erstellen
+  restore           Dateien wiederherstellen
+  list              Backups auflisten
+  check             Repository pruefen
+  prune             Alte Backups loeschen
+  status            Status anzeigen
+
+Optionen:
+  -h, --help        Diese Hilfe anzeigen
+  -v, --verbose     Ausfuehrliche Ausgabe
+  -d, --dry-run     Nur simulieren, nichts aendern
+  -q, --quiet       Weniger Ausgabe
+
+Beispiele:
+  $SCRIPT_NAME init          # Repository erstellen
+  $SCRIPT_NAME backup        # Backup erstellen
+  $SCRIPT_NAME list          # Backups anzeigen
+  $SCRIPT_NAME restore       # Interaktive Wiederherstellung
+
+Konfiguration: $CONFIG_FILE
+Backups: $BACKUP_DIR
+EOF
+}
+
+# ============================================================================
+# KONFIGURATION
+# ============================================================================
+
+ensure_dirs() {
+    mkdir -p "$BACKUP_DIR"
+    mkdir -p "$CONFIG_DIR"
+    mkdir -p "$LOG_DIR"
+}
+
+load_config() {
+    if [ -f "$CONFIG_FILE" ]; then
+        # shellcheck source=/dev/null
+        source "$CONFIG_FILE"
+    fi
+}
+
+generate_password() {
+    if [ ! -f "$PASSWORD_FILE" ]; then
+        info "Generiere Backup-Passwort..."
+        head -c 32 /dev/urandom | base64 > "$PASSWORD_FILE"
+        chmod 600 "$PASSWORD_FILE"
+        success "Passwort generiert: $PASSWORD_FILE"
+        warn "WICHTIG: Sichere dieses Passwort! Ohne es kannst du deine Backups nicht wiederherstellen!"
+    fi
+}
+
+# ============================================================================
+# BACKUP-FUNKTIONEN
+# ============================================================================
+
+init_repo() {
+    ensure_dirs
+    generate_password
+
+    if [ -d "${BACKUP_DIR}/data" ]; then
+        warn "Repository existiert bereits"
+        return 0
+    fi
+
+    info "Initialisiere Backup-Repository..."
+
+    export RESTIC_REPOSITORY="$BACKUP_DIR"
+    export RESTIC_PASSWORD_FILE="$PASSWORD_FILE"
+
+    if restic init; then
+        success "Repository erfolgreich erstellt!"
+        echo ""
+        echo "Naechster Schritt: $SCRIPT_NAME backup"
+    else
+        error "Repository-Erstellung fehlgeschlagen"
+        return 1
+    fi
+}
+
+run_backup() {
+    if [ ! -d "${BACKUP_DIR}/data" ]; then
+        error "Repository nicht initialisiert. Fuehre zuerst '$SCRIPT_NAME init' aus."
+        return 1
+    fi
+
+    info "Starte Backup..."
+
+    export RESTIC_REPOSITORY="$BACKUP_DIR"
+    export RESTIC_PASSWORD_FILE="$PASSWORD_FILE"
+
+    # Quellen sammeln
+    local sources=()
+    for src in "${DEFAULT_SOURCES[@]}"; do
+        if [ -d "$src" ]; then
+            sources+=("$src")
+        fi
+    done
+
+    if [ ${#sources[@]} -eq 0 ]; then
+        warn "Keine Backup-Quellen gefunden"
+        return 0
+    fi
+
+    # Exclude-Argumente erstellen
+    local exclude_args=()
+    for excl in "${DEFAULT_EXCLUDES[@]}"; do
+        exclude_args+=("--exclude=$excl")
+    done
+
+    # Backup ausfuehren
+    info "Sichere: ${sources[*]}"
+
+    if restic backup "${exclude_args[@]}" "${sources[@]}" 2>&1 | tee -a "$LOG_FILE"; then
+        success "Backup erfolgreich!"
+
+        # Statistiken
+        info "Aktuelle Backups:"
+        restic snapshots --latest 5
+    else
+        error "Backup fehlgeschlagen"
+        return 1
+    fi
+}
+
+list_backups() {
+    if [ ! -d "${BACKUP_DIR}/data" ]; then
+        error "Kein Backup-Repository gefunden"
+        return 1
+    fi
+
+    export RESTIC_REPOSITORY="$BACKUP_DIR"
+    export RESTIC_PASSWORD_FILE="$PASSWORD_FILE"
+
+    echo ""
+    echo "Vorhandene Backups:"
+    echo "==================="
+    restic snapshots
+    echo ""
+
+    # Speichernutzung
+    info "Speichernutzung:"
+    restic stats
+}
+
+check_repo() {
+    if [ ! -d "${BACKUP_DIR}/data" ]; then
+        error "Kein Backup-Repository gefunden"
+        return 1
+    fi
+
+    info "Pruefe Repository-Integritaet..."
+
+    export RESTIC_REPOSITORY="$BACKUP_DIR"
+    export RESTIC_PASSWORD_FILE="$PASSWORD_FILE"
+
+    if restic check; then
+        success "Repository ist intakt"
+    else
+        error "Repository hat Fehler!"
+        return 1
+    fi
+}
+
+prune_old() {
+    if [ ! -d "${BACKUP_DIR}/data" ]; then
+        error "Kein Backup-Repository gefunden"
+        return 1
+    fi
+
+    info "Bereinige alte Backups..."
+
+    export RESTIC_REPOSITORY="$BACKUP_DIR"
+    export RESTIC_PASSWORD_FILE="$PASSWORD_FILE"
+
+    restic forget \
+        --keep-daily "$KEEP_DAILY" \
+        --keep-weekly "$KEEP_WEEKLY" \
+        --keep-monthly "$KEEP_MONTHLY" \
+        --prune
+
+    success "Alte Backups bereinigt"
+}
+
+restore_interactive() {
+    if [ ! -d "${BACKUP_DIR}/data" ]; then
+        error "Kein Backup-Repository gefunden"
+        return 1
+    fi
+
+    export RESTIC_REPOSITORY="$BACKUP_DIR"
+    export RESTIC_PASSWORD_FILE="$PASSWORD_FILE"
+
+    echo ""
+    echo "Verfuegbare Backups:"
+    echo "===================="
+    restic snapshots
+    echo ""
+
+    echo "Gib die Snapshot-ID ein (oder 'latest' fuer das neueste):"
+    read -r snapshot_id
+
+    echo ""
+    echo "Wohin sollen die Dateien wiederhergestellt werden?"
+    echo "Standard: ${HOME}/Wiederhergestellt"
+    read -r restore_target
+
+    restore_target="${restore_target:-${HOME}/Wiederhergestellt}"
+
+    info "Stelle Backup ${snapshot_id} wieder her nach ${restore_target}..."
+
+    mkdir -p "$restore_target"
+
+    if restic restore "${snapshot_id}" --target "$restore_target"; then
+        success "Wiederherstellung abgeschlossen!"
+        echo "Dateien wurden nach ${restore_target} wiederhergestellt."
+    else
+        error "Wiederherstellung fehlgeschlagen"
+        return 1
+    fi
+}
+
+show_status() {
+    echo ""
+    echo "MCI Backup Status"
+    echo "================="
+    echo ""
+
+    # Repository
+    if [ -d "${BACKUP_DIR}/data" ]; then
+        echo -e "Repository:  ${GREEN}Vorhanden${NC}"
+        echo "Pfad:        $BACKUP_DIR"
+
+        export RESTIC_REPOSITORY="$BACKUP_DIR"
+        export RESTIC_PASSWORD_FILE="$PASSWORD_FILE"
+
+        # Letztes Backup
+        local last_snapshot
+        last_snapshot=$(restic snapshots --latest 1 --json 2>/dev/null | grep -oP '"time":"\K[^"]+' | head -1 || echo "")
+        if [ -n "$last_snapshot" ]; then
+            echo "Letztes Backup: $last_snapshot"
+        fi
+
+        # Anzahl Snapshots
+        local snapshot_count
+        snapshot_count=$(restic snapshots --json 2>/dev/null | grep -c '"id":' || echo "0")
+        echo "Anzahl Backups: $snapshot_count"
+
+    else
+        echo -e "Repository:  ${YELLOW}Nicht initialisiert${NC}"
+        echo "Starte mit: $SCRIPT_NAME init"
+    fi
+
+    echo ""
+
+    # Passwort-Datei
+    if [ -f "$PASSWORD_FILE" ]; then
+        echo -e "Passwort:    ${GREEN}Konfiguriert${NC}"
+    else
+        echo -e "Passwort:    ${YELLOW}Nicht gesetzt${NC}"
+    fi
+
+    # Timer-Status
+    if systemctl --user is-active mci-backup.timer &>/dev/null; then
+        echo -e "Automatisch: ${GREEN}Aktiv${NC}"
+    else
+        echo -e "Automatisch: ${YELLOW}Nicht aktiv${NC}"
+        echo "Aktiviere mit: systemctl --user enable --now mci-backup.timer"
+    fi
+
+    echo ""
+}
+
+# ============================================================================
+# HAUPTPROGRAMM
+# ============================================================================
+
+main() {
+    local command="${1:-status}"
+    shift || true
+
+    # Konfiguration laden
+    ensure_dirs
+    load_config
+
+    case "$command" in
+        init)
+            init_repo
+            ;;
+        backup)
+            run_backup
+            ;;
+        restore)
+            restore_interactive
+            ;;
+        list)
+            list_backups
+            ;;
+        check)
+            check_repo
+            ;;
+        prune)
+            prune_old
+            ;;
+        status)
+            show_status
+            ;;
+        -h|--help|help)
+            show_help
+            ;;
+        *)
+            error "Unbekannter Befehl: $command"
+            show_help
+            exit 1
+            ;;
+    esac
+}
+
+main "$@"

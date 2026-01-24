@@ -1,0 +1,27 @@
+# ============================================================================
+# MCI Coaching OS - Wallpaper Day Service (User)
+# ============================================================================
+# Setzt den Tag-Hintergrund um 07:00 Uhr.
+#
+# Copyright (C) 2026 Meik Cierpka
+# Lizenz: GNU General Public License v3
+# ============================================================================
+
+[Unit]
+Description=MCI Coaching OS - Tag-Hintergrund setzen
+Documentation=man:mci-wallpaper-switch(1)
+
+# Nur in grafischer Sitzung
+ConditionEnvironment=DISPLAY
+ConditionEnvironment=DBUS_SESSION_BUS_ADDRESS
+
+[Service]
+Type=oneshot
+
+# Wallpaper setzen
+ExecStart=/usr/local/bin/mci-wallpaper-switch day
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=mci-wallpaper

@@ -1,0 +1,31 @@
+# ============================================================================
+# MCI Coaching OS - Security Audit Timer
+# ============================================================================
+# Loest taeglichen Sicherheits-Check um 03:00 Uhr aus.
+#
+# Copyright (C) 2026 Meik Cierpka
+# Lizenz: GNU General Public License v3
+# ============================================================================
+
+[Unit]
+Description=MCI Coaching OS - Taeglicher Sicherheitsaudit
+Documentation=man:mci-security-audit(1)
+
+[Timer]
+# Taeglich um 03:00 Uhr
+OnCalendar=*-*-* 03:00:00
+
+# Zufaellige Verzoegerung bis zu 30 Minuten (Last-Verteilung)
+RandomizedDelaySec=1800
+
+# Nachholen verpasster Ausfuehrungen
+Persistent=yes
+
+# Genauigkeit: 1 Minute reicht
+AccuracySec=60
+
+# Timer-Unit
+Unit=mci-security-audit.service
+
+[Install]
+WantedBy=timers.target

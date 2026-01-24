@@ -1,0 +1,81 @@
+# MCI Coaching OS - AppArmor Profile fuer Firefox (strenger)
+# Erweitert das Standard-Firefox-Profil mit zusaetzlichen Beschraenkungen
+#
+# Installation:
+#   sudo cp mci-firefox /etc/apparmor.d/
+#   sudo apparmor_parser -r /etc/apparmor.d/mci-firefox
+
+#include <tunables/global>
+
+profile mci-firefox /usr/lib/firefox/firefox flags=(enforce) {
+  #include <abstractions/base>
+  #include <abstractions/audio>
+  #include <abstractions/dbus-session>
+  #include <abstractions/gnome>
+  #include <abstractions/ibus>
+  #include <abstractions/nameservice>
+  #include <abstractions/ssl_certs>
+  #include <abstractions/video>
+
+  # Firefox Binaries
+  /usr/lib/firefox/** rm,
+  /usr/lib/firefox/firefox ix,
+  /usr/lib/firefox/firefox-bin ix,
+
+  # Profil-Verzeichnis
+  owner @{HOME}/.mozilla/ rw,
+  owner @{HOME}/.mozilla/** rwk,
+
+  # Cache
+  owner @{HOME}/.cache/mozilla/ rw,
+  owner @{HOME}/.cache/mozilla/** rwk,
+
+  # Downloads - NUR Download-Verzeichnis erlauben
+  owner @{HOME}/Downloads/ rw,
+  owner @{HOME}/Downloads/** rw,
+  owner @{HOME}/Schreibtisch/ rw,
+  owner @{HOME}/Schreibtisch/** rw,
+
+  # Netzwerk
+  network inet stream,
+  network inet6 stream,
+  network inet dgram,
+  network inet6 dgram,
+
+  # Hardware-Beschleunigung
+  /dev/dri/ r,
+  /dev/dri/** rw,
+  @{sys}/devices/pci**/drm/** r,
+
+  # Audio
+  /dev/snd/** rw,
+
+  # Webcam (nur bei Bedarf)
+  /dev/video* rw,
+
+  # Temp
+  /tmp/ r,
+  owner /tmp/firefox* rwk,
+  owner /tmp/mozilla* rwk,
+
+  # Deny - Schuetze sensitive Verzeichnisse
+  deny @{HOME}/.ssh/** rw,
+  deny @{HOME}/.gnupg/** rw,
+  deny @{HOME}/.config/autostart/** w,
+  deny @{HOME}/.bashrc w,
+  deny @{HOME}/.profile w,
+  deny /etc/shadow r,
+  deny /etc/passwd w,
+
+  # Deny - Keine anderen Home-Verzeichnisse lesen
+  deny @{HOME}/Dokumente/** rw,
+  deny @{HOME}/Bilder/** rw,
+  deny @{HOME}/Projekte/** rw,
+
+  # Prozess-Info
+  @{PROC}/@{pid}/fd/ r,
+  @{PROC}/@{pid}/maps r,
+  @{PROC}/@{pid}/stat r,
+  @{PROC}/@{pid}/statm r,
+  @{PROC}/sys/kernel/random/uuid r,
+}
