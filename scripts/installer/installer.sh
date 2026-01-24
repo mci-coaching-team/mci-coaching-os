@@ -6,16 +6,18 @@
 # Dieses Skript orchestriert die Installation von MCI Coaching OS.
 # Es lädt und führt alle Module in der richtigen Reihenfolge aus.
 #
-# Version: 0.9 BETA
-# Datum: 23.01.2026
+# Version: 1.0
+# Datum: 24.01.2026
 # Copyright (C) 2026 Meik Cierpka
 # Lizenz: GNU General Public License v3
 #
 # ============================================================================
 # VERWENDUNG
 # ============================================================================
-#   sudo ./installer.sh                    # Interaktive Installation
-#   sudo NON_INTERACTIVE=1 ./installer.sh  # Automatische Installation
+#   sudo ./installer.sh                    # Interaktive Installation mit Menü
+#   sudo MCI_MODE=admin ./installer.sh     # Admin-Modus (minimal)
+#   sudo MCI_MODE=auto ./installer.sh      # Automatisch (CI/CD)
+#   sudo NON_INTERACTIVE=1 ./installer.sh  # Rückwärtskompatibel
 #
 # ============================================================================
 # FÜR SCHÜLER: Was ist Orchestrierung?
@@ -52,13 +54,30 @@ LIB_DIR="${SCRIPT_DIR}/../lib"
 MODULES_DIR="${SCRIPT_DIR}/modules"
 
 # ============================================================================
-# GEMEINSAME BIBLIOTHEK LADEN
+# BIBLIOTHEKEN LADEN
 # ============================================================================
+
+# Gemeinsame Bibliothek (enthält jetzt MCI_MODE)
 if [ -f "${LIB_DIR}/common.sh" ]; then
     source "${LIB_DIR}/common.sh"
 else
     echo "FEHLER: Bibliothek ${LIB_DIR}/common.sh nicht gefunden!"
     exit 1
+fi
+
+# Menü-Bibliothek (optional, nur wenn vorhanden)
+if [ -f "${LIB_DIR}/menu.sh" ]; then
+    source "${LIB_DIR}/menu.sh"
+fi
+
+# Anfängermodus-Bibliothek (optional, nur wenn vorhanden)
+if [ -f "${LIB_DIR}/beginner_mode.sh" ]; then
+    source "${LIB_DIR}/beginner_mode.sh"
+fi
+
+# Fortschritts-Bibliothek (optional, nur wenn vorhanden)
+if [ -f "${LIB_DIR}/progress.sh" ]; then
+    source "${LIB_DIR}/progress.sh"
 fi
 
 # ============================================================================
@@ -103,8 +122,14 @@ run_module() {
     local step_number="$4"
     local total_steps="$5"
 
-    echo ""
-    info "[$step_number/$total_steps] $description"
+    # Fortschrittsanzeige (mit Modus-Unterstützung)
+    if declare -f show_step_progress &>/dev/null; then
+        show_step_progress "$step_number" "$total_steps" "$description"
+    else
+        echo ""
+        info "[$step_number/$total_steps] $description"
+    fi
+
     log "Starte Modul: $module_name ($function_name)"
 
     # Modul laden
@@ -124,9 +149,24 @@ run_module() {
         if [ $result -eq 0 ]; then
             success "$description - FERTIG"
             log "Modul $module_name erfolgreich"
+
+            # XP vergeben im Anfängermodus
+            if declare -f award_xp &>/dev/null && is_beginner_mode; then
+                award_xp 5 "Schritt $step_number abgeschlossen"
+            fi
         else
             error "$description - FEHLGESCHLAGEN (Code: $result)"
             log "Modul $module_name fehlgeschlagen: $result"
+
+            # Fehler-Hilfe im Anfängermodus
+            if declare -f show_error_with_solution &>/dev/null && is_beginner_mode; then
+                show_error_with_solution \
+                    "Der Schritt '$description' ist fehlgeschlagen." \
+                    "Prüfe die Fehlermeldung oben. Häufige Ursachen:
+- Festplatte nicht gefunden oder in Verwendung
+- Netzwerkprobleme beim Herunterladen
+- Nicht genügend Speicherplatz"
+            fi
             return $result
         fi
     else
@@ -178,14 +218,45 @@ main() {
     # Log initialisieren
     init_log
     log "Installation gestartet"
+    log "Modus: ${MCI_MODE}"
 
-    # Banner anzeigen
-    if [ -z "${NON_INTERACTIVE}" ]; then
+    # Fortschrittssystem initialisieren
+    if declare -f init_progress_system &>/dev/null; then
+        init_progress_system
+    fi
+
+    # ========================================================================
+    # MENÜ-MODUS: Interaktives Menü anzeigen
+    # ========================================================================
+    if is_interactive && declare -f run_menu_loop &>/dev/null; then
+        # Menü-Hauptschleife ausführen
+        local menu_result
+        menu_result=$(run_menu_loop)
+
+        if [ "$menu_result" != "install" ]; then
+            info "Installation abgebrochen durch Benutzer"
+            exit 0
+        fi
+
+        # Installation starten tracken
+        if declare -f track_install_start &>/dev/null; then
+            track_install_start
+        fi
+    else
+        # Ohne Menü: Banner anzeigen
         show_banner
-        echo -e "${COLOR_YELLOW}⚠  WARNUNG: Die gesamte Festplatte ${DISK} wird überschrieben!${COLOR_RESET}"
+        show_mode_indicator
         echo ""
-        echo -e "${COLOR_GREEN}Drücke Enter bei grünen Eingabeaufforderungen${COLOR_RESET}"
-        echo ""
+
+        if ! is_auto_mode; then
+            echo -e "${COLOR_YELLOW}⚠  WARNUNG: Die gesamte Festplatte ${DISK} wird überschrieben!${COLOR_RESET}"
+            echo ""
+        fi
+    fi
+
+    # Willkommensnachricht im Anfängermodus
+    if declare -f show_beginner_welcome &>/dev/null; then
+        show_beginner_welcome
     fi
 
     # Voraussetzungen prüfen
@@ -209,7 +280,9 @@ main() {
         fi
     done
 
-    # Erfolg!
+    # ========================================================================
+    # ERFOLG!
+    # ========================================================================
     echo ""
     echo "╔════════════════════════════════════════════════════════════════╗"
     echo "║              INSTALLATION ERFOLGREICH!                         ║"
@@ -222,6 +295,23 @@ main() {
     echo "  2. Von der internen Festplatte booten"
     echo "  3. Mit Benutzername '${USERNAME}' anmelden"
     echo ""
+
+    # Installation abgeschlossen tracken
+    if declare -f track_install_complete &>/dev/null; then
+        local encryption_used="false"
+        [ "${DISABLE_LUKS}" != "true" ] && encryption_used="true"
+        track_install_complete "$encryption_used"
+    fi
+
+    # Achievement-Übersicht im Anfängermodus
+    if is_beginner_mode && declare -f show_achievements_menu &>/dev/null; then
+        if command -v whiptail &> /dev/null; then
+            if whiptail --title "Installation abgeschlossen" \
+                --yesno "\nHerzlichen Glückwunsch! 🎉\n\nMöchtest du deine Achievements und deinen Fortschritt ansehen?" 12 60; then
+                show_achievements_menu
+            fi
+        fi
+    fi
 
     log "Installation erfolgreich abgeschlossen"
 }

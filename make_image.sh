@@ -29,12 +29,47 @@
 set -euo pipefail
 
 # ============================================================================
-# AUTOMATISCHER MODUS (für CI/CD und Tests)
+# MODUS-SYSTEM (MCI_MODE)
 # ============================================================================
-# Setze MCI_AUTO_BUILD=1 um interaktive Prompts zu überspringen:
-#   MCI_AUTO_BUILD=1 DISK=/dev/loop0 sudo -E ./make_image.sh
+# MCI Coaching OS unterstützt drei Modi:
+#   - beginner: Ausführliche Erklärungen für Schüler (Standard)
+#   - admin: Minimale Ausgabe für erfahrene Nutzer
+#   - auto: Vollautomatisch ohne Interaktion (CI/CD)
+#
+# Verwendung:
+#   MCI_MODE=beginner ./make_image.sh    # Anfängermodus (Standard)
+#   MCI_MODE=admin ./make_image.sh       # Admin-Modus
+#   MCI_MODE=auto ./make_image.sh        # Automatisch
+#   MCI_AUTO_BUILD=1 ./make_image.sh     # Rückwärtskompatibel
 # ============================================================================
+
+# Rückwärtskompatibilität: MCI_AUTO_BUILD → MCI_MODE=auto
 MCI_AUTO_BUILD="${MCI_AUTO_BUILD:-0}"
+if [ "$MCI_AUTO_BUILD" = "1" ]; then
+    MCI_MODE="${MCI_MODE:-auto}"
+fi
+
+# Standard-Modus: beginner (mit Menü)
+MCI_MODE="${MCI_MODE:-beginner}"
+export MCI_MODE
+
+# Bibliotheken laden (falls vorhanden)
+SCRIPT_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
+if [ -f "${SCRIPT_DIR}/scripts/lib/common.sh" ]; then
+    source "${SCRIPT_DIR}/scripts/lib/common.sh"
+fi
+if [ -f "${SCRIPT_DIR}/scripts/lib/beginner_mode.sh" ]; then
+    source "${SCRIPT_DIR}/scripts/lib/beginner_mode.sh"
+fi
+
+# Hilfsfunktionen für Modus-Prüfung (Fallback falls common.sh nicht geladen)
+is_auto_mode() {
+    [ "${MCI_MODE}" = "auto" ] || [ "$MCI_AUTO_BUILD" = "1" ]
+}
+
+is_beginner_mode() {
+    [ "${MCI_MODE}" = "beginner" ]
+}
 
 # ============================================================================
 # KONFIGURATION - Passe diese Werte für dein Image an
@@ -73,9 +108,11 @@ if ! command -v whiptail &> /dev/null; then
     USE_WHIPTAIL=false
 fi
 # Im automatischen Modus keine Whiptail-Dialoge verwenden
-if [ "$MCI_AUTO_BUILD" = "1" ]; then
+if is_auto_mode; then
     USE_WHIPTAIL=false
-    echo ">>> Automatischer Build-Modus aktiviert (MCI_AUTO_BUILD=1)"
+    echo ">>> Automatischer Build-Modus aktiviert (MCI_MODE=${MCI_MODE})"
+else
+    echo ">>> Modus: ${MCI_MODE}"
 fi
 
 # Funktion: Zeigt einen Informations-Dialog mit OK-Button
@@ -98,7 +135,7 @@ function yesno_dialog() {
     local title="$1"
     local question="$2"
     # Im Auto-Modus automatisch "Ja" zurückgeben
-    if [ "$MCI_AUTO_BUILD" = "1" ]; then
+    if is_auto_mode; then
         echo "=== $title ==="
         echo "$question"
         echo "[AUTO: Ja]"
@@ -140,13 +177,23 @@ function step_dialog() {
     local title="$1"
     local description="$2"
     local details="$3"
+
+    # Im Admin-Modus nur kurze Nachricht
+    if [ "${MCI_MODE}" = "admin" ]; then
+        echo ">>> SCHRITT: $title"
+        return 0
+    fi
+
     if [ "$USE_WHIPTAIL" = true ]; then
         whiptail --title "Schritt: $title" --msgbox "$description\n\n$details" 18 75
     else
         echo ""
         echo ">>> SCHRITT: $title"
         echo "$description"
-        echo "$details"
+        # Details nur im Anfängermodus anzeigen
+        if is_beginner_mode; then
+            echo "$details"
+        fi
         echo ""
     fi
 }
@@ -154,7 +201,7 @@ function step_dialog() {
 function notify {
   echo -en "\033[32m$*\033[0m"
   # Im Auto-Modus nicht auf Eingabe warten
-  if [ "$MCI_AUTO_BUILD" = "1" ]; then
+  if is_auto_mode; then
     echo ""
   else
     echo -n "> "

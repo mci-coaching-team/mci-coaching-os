@@ -235,6 +235,34 @@ run_bootstrap() {
     echo "╚════════════════════════════════════════════════════════════════╝"
     echo ""
 
+    # Erklärung für Anfänger anzeigen
+    if declare -f show_student_box &>/dev/null; then
+        show_student_box "Was ist Debootstrap?" \
+"Debootstrap installiert ein minimales Debian 'von Null':
+
+  ┌─────────────────────────────────────────────────────────────┐
+  │                    DEBOOTSTRAP-PROZESS                       │
+  ├─────────────────────────────────────────────────────────────┤
+  │  1. Paketlisten   → Welche Pakete werden benötigt?          │
+  │  2. Download      → .deb Dateien herunterladen              │
+  │  3. Entpacken     → Dateien ins Ziel extrahieren            │
+  │  4. Konfiguration → dpkg und apt einrichten                 │
+  │  5. Fertig!       → Minimales Debian-System                 │
+  └─────────────────────────────────────────────────────────────┘
+
+Das ist wie das Fundament eines Hauses - darauf bauen wir dann
+den Desktop, Programme und die Lernmaterialien auf.
+
+Dieser Schritt dauert einige Minuten und benötigt Internet."
+    fi
+
+    # Befehlserklärung anzeigen
+    if declare -f show_command_hint &>/dev/null; then
+        show_command_hint \
+            "debootstrap ${DEBIAN_VERSION} ${target} http://deb.debian.org/debian" \
+            "Installiert Debian ${DEBIAN_VERSION} im Verzeichnis ${target}"
+    fi
+
     run_debootstrap
     setup_bind_mounts
     mount_efi_partition

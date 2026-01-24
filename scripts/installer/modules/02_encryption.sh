@@ -157,6 +157,38 @@ setup_encryption() {
     echo "╚════════════════════════════════════════════════════════════════╝"
     echo ""
 
+    # Erklärung für Anfänger anzeigen
+    if declare -f show_student_box &>/dev/null; then
+        if [ "${DISABLE_LUKS}" != "true" ]; then
+            show_student_box "Warum Verschlüsselung?" \
+"Stell dir vor, jemand stiehlt deinen Laptop. Ohne Verschlüsselung
+kann diese Person alle deine Dateien lesen - Fotos, Dokumente,
+Passwörter! Mit LUKS-Verschlüsselung sind alle Daten geschützt.
+
+  ┌─────────────────────────────────────────────────────────────┐
+  │              Wie LUKS funktioniert:                          │
+  ├─────────────────────────────────────────────────────────────┤
+  │  Festplatte (verschlüsselt)  →  Schlüssel  →  Deine Daten   │
+  │  [#@!\$%^&*()_+={}|...]       →  Passwort   →  Lesbar!       │
+  │  [Unlesbarer Datenmüll]      →  oder TPM   →  Fotos, Docs   │
+  └─────────────────────────────────────────────────────────────┘
+
+DSGVO-Hinweis: Verschlüsselung schützt personenbezogene Daten -
+in Schulen besonders wichtig!"
+        else
+            show_student_box "Verschlüsselung deaktiviert" \
+"HINWEIS: Du hast die Verschlüsselung deaktiviert.
+
+Das bedeutet:
+  • Deine Daten sind NICHT geschützt, wenn der Computer gestohlen wird
+  • Jeder mit physischem Zugang kann alle Dateien lesen
+  • Für sensible Daten (Schüler, Noten) ist das NICHT empfohlen!
+
+Für Schulcomputer mit personenbezogenen Daten sollte
+Verschlüsselung IMMER aktiviert sein (DSGVO)."
+        fi
+    fi
+
     add_luks_password
     open_luks_container
     setup_kernel_params

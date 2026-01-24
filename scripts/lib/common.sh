@@ -29,7 +29,75 @@ readonly COLOR_RED='\033[31m'
 readonly COLOR_GREEN='\033[32m'
 readonly COLOR_YELLOW='\033[33m'
 readonly COLOR_BLUE='\033[34m'
+readonly COLOR_MAGENTA='\033[35m'
+readonly COLOR_CYAN='\033[36m'
 readonly COLOR_BOLD='\033[1m'
+readonly COLOR_DIM='\033[2m'
+
+# ============================================================================
+# MCI_MODE - Betriebsmodus
+# ============================================================================
+# MCI Coaching OS unterstützt drei Modi:
+#   - beginner: Ausführliche Erklärungen für Schüler ab 14 Jahren
+#   - admin: Minimale Ausgabe für erfahrene Nutzer
+#   - auto: Vollautomatisch ohne Interaktion (CI/CD, Skripte)
+#
+# Priorität der Erkennung:
+#   1. NON_INTERACTIVE=1 → auto (Rückwärtskompatibilität)
+#   2. MCI_AUTO_BUILD=1  → auto (Rückwärtskompatibilität)
+#   3. MCI_MODE direkt   → verwendet
+#   4. Standard          → beginner
+# ============================================================================
+
+# Modus ermitteln (einmalig beim Laden der Bibliothek)
+_detect_mci_mode() {
+    # Rückwärtskompatibilität: NON_INTERACTIVE und MCI_AUTO_BUILD
+    if [ "${NON_INTERACTIVE:-}" = "1" ] || [ "${MCI_AUTO_BUILD:-}" = "1" ]; then
+        echo "auto"
+        return
+    fi
+
+    # MCI_MODE direkt gesetzt
+    if [ -n "${MCI_MODE:-}" ]; then
+        case "${MCI_MODE}" in
+            beginner|admin|auto)
+                echo "${MCI_MODE}"
+                return
+                ;;
+            *)
+                echo "beginner"  # Fallback bei ungültigem Wert
+                return
+                ;;
+        esac
+    fi
+
+    # Standard: beginner
+    echo "beginner"
+}
+
+# Modus als globale Variable setzen
+MCI_MODE="${MCI_MODE:-$(_detect_mci_mode)}"
+export MCI_MODE
+
+# Hilfsfunktion: Prüft ob wir im Anfängermodus sind
+is_beginner_mode() {
+    [ "${MCI_MODE}" = "beginner" ]
+}
+
+# Hilfsfunktion: Prüft ob wir im Admin-Modus sind
+is_admin_mode() {
+    [ "${MCI_MODE}" = "admin" ]
+}
+
+# Hilfsfunktion: Prüft ob wir im Auto-Modus sind
+is_auto_mode() {
+    [ "${MCI_MODE}" = "auto" ]
+}
+
+# Hilfsfunktion: Prüft ob interaktive Eingaben möglich sind
+is_interactive() {
+    ! is_auto_mode
+}
 
 # ============================================================================
 # AUSGABE-FUNKTIONEN
@@ -57,12 +125,83 @@ info() {
 
 # Interaktive Eingabeaufforderung (grün, wartet auf Enter)
 notify() {
-    if [ -z "${NON_INTERACTIVE}" ]; then
+    if is_interactive; then
         echo -en "${COLOR_GREEN}$*${COLOR_RESET}> "
         read -r
     else
         echo "$*"
     fi
+}
+
+# Erweiterte Benachrichtigung mit Modus-Unterstützung
+# Im Anfängermodus: Ausführliche Erklärung anzeigen
+# Im Admin-Modus: Nur kurze Nachricht
+# Im Auto-Modus: Nur Log-Eintrag
+notify_extended() {
+    local short_msg="$1"
+    local explanation="${2:-}"
+
+    case "${MCI_MODE}" in
+        beginner)
+            echo -e "${COLOR_GREEN}▶ ${short_msg}${COLOR_RESET}"
+            if [ -n "${explanation}" ]; then
+                echo -e "${COLOR_DIM}  ℹ ${explanation}${COLOR_RESET}"
+            fi
+            if is_interactive; then
+                echo -en "${COLOR_GREEN}  Drücke Enter zum Fortfahren...${COLOR_RESET}> "
+                read -r
+            fi
+            ;;
+        admin)
+            echo -e "${COLOR_GREEN}▶ ${short_msg}${COLOR_RESET}"
+            ;;
+        auto)
+            echo "${short_msg}"
+            ;;
+    esac
+}
+
+# Fehler mit Hilfetext für Anfänger
+error_with_help() {
+    local error_msg="$1"
+    local help_text="${2:-}"
+    local error_code="${3:-1}"
+
+    echo -e "${COLOR_RED}✗ FEHLER: ${error_msg}${COLOR_RESET}" >&2
+
+    if is_beginner_mode && [ -n "${help_text}" ]; then
+        echo "" >&2
+        echo -e "${COLOR_YELLOW}📚 HILFE FÜR SCHÜLER:${COLOR_RESET}" >&2
+        echo -e "${COLOR_DIM}${help_text}${COLOR_RESET}" >&2
+        echo "" >&2
+    fi
+
+    return "${error_code}"
+}
+
+# Zeigt Modus-Anzeige am Anfang
+show_mode_indicator() {
+    local mode_icon mode_name mode_color
+
+    case "${MCI_MODE}" in
+        beginner)
+            mode_icon="🎓"
+            mode_name="Anfängermodus"
+            mode_color="${COLOR_CYAN}"
+            ;;
+        admin)
+            mode_icon="⚡"
+            mode_name="Admin-Modus"
+            mode_color="${COLOR_YELLOW}"
+            ;;
+        auto)
+            mode_icon="🤖"
+            mode_name="Auto-Modus"
+            mode_color="${COLOR_MAGENTA}"
+            ;;
+    esac
+
+    echo -e "${mode_color}${mode_icon} ${mode_name}${COLOR_RESET}"
 }
 
 # ============================================================================

@@ -203,6 +203,34 @@ partition_disk() {
     echo "╚════════════════════════════════════════════════════════════════╝"
     echo ""
 
+    # Erklärung für Anfänger anzeigen
+    if declare -f show_student_box &>/dev/null; then
+        show_student_box "Was ist Partitionieren?" \
+"Eine Festplatte ist wie ein großes Regal. Partitionieren bedeutet,
+Trennwände einzuziehen, um verschiedene Bereiche zu schaffen:
+
+  ┌─────────────────────────────────────────────────────────────┐
+  │                    Festplatte (z.B. 500 GB)                  │
+  ├─────────────┬───────────────────────────────────────────────┤
+  │ EFI (1 GB)  │           Root-Partition (Rest)               │
+  │ Boot-Loader │  Linux-System, Programme, Daten               │
+  └─────────────┴───────────────────────────────────────────────┘
+
+Wir erstellen zwei Partitionen:
+  1. EFI-Partition: Startet das Betriebssystem (1 GB)
+  2. Root-Partition: Enthält Linux und alle Dateien (Rest)"
+    fi
+
+    # Bestätigung vor kritischem Schritt
+    if declare -f confirm_step &>/dev/null; then
+        if ! confirm_step "Festplatte ${DISK} partitionieren" \
+            "ALLE DATEN auf ${DISK} werden UNWIDERRUFLICH GELÖSCHT!" \
+            "Die Partitionierung löscht die Partitionstabelle und erstellt neue Partitionen. Dies kann nicht rückgängig gemacht werden."; then
+            error "Partitionierung abgebrochen durch Benutzer"
+            return 1
+        fi
+    fi
+
     generate_partition_uuids
     create_repart_config
     run_partitioning
