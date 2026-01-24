@@ -144,7 +144,8 @@ scripts/installer/modules/
 ├── 09_desktop.sh      # KDE Plasma 6
 ├── 10_education.sh    # Bildungspakete
 ├── 11_security.sh     # UFW, Updates
-└── 12_cleanup.sh      # Aufräumen
+├── 12_cleanup.sh      # Aufräumen
+└── 13_ai.sh           # KI-Werkzeuge (Alpaca + Ollama)
 ```
 
 ### Backend-Endpunkte
@@ -194,6 +195,11 @@ ENABLE_LEARNING_UNITS=true       # Lerneinheiten installieren
 # Flatpak (für aktuelle Software-Versionen)
 ENABLE_FLATHUB=true              # App-Store aktivieren
 ENABLE_KDE_FLATPAKS=true         # Optionale KDE-Apps als Flatpak
+
+# KI-Werkzeuge (Alpaca + Ollama)
+ENABLE_AI_TOOLS=true             # KI-Oberfläche und lokale KI-Engine
+ENABLE_AI_AMD_SUPPORT=false      # AMD ROCm GPU-Beschleunigung
+ENABLE_AI_EXTERNAL_ACCESS=true   # API-Zugriff für n8n, eigene Skripte
 
 # Automatische Installation
 AUTO_INSTALL=true                # Für unbeaufsichtigte Installation
@@ -257,6 +263,7 @@ Software wird bevorzugt über Flatpak installiert, wenn möglich:
 | **Datenbank** | DB Browser SQLite | sqlite3 (CLI) |
 | **Bildung** | Kalzium | - |
 | **KDE-Apps** | Okular (optional) | task-kde-desktop |
+| **KI** | Alpaca, Ollama Plugin, AMD ROCm Plugin | - |
 | **Python** | - | python3, idle, pip |
 | **Terminal** | - | htop, tree, nano, curl, git |
 

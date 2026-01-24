@@ -98,6 +98,7 @@ Oder klicke auf das Desktop-Symbol "MCI Lerneinheiten".
 | 04 - Webentwicklung | HTML, CSS, JavaScript | Mittel |
 | 05 - Datenbanken | SQL, SQLite | Mittel |
 | 06 - Netzwerke | TCP/IP, DNS, HTTP | Fortgeschritten |
+| 07 - Künstliche Intelligenz | Lokale KI mit Ollama, API-Zugriff | Mittel |
 
 ## Technische Details
 
@@ -119,6 +120,7 @@ Oder klicke auf das Desktop-Symbol "MCI Lerneinheiten".
 - DB Browser for SQLite - Datenbank-GUI
 - Kalzium - Periodensystem
 - Okular - PDF-Viewer (optional)
+- Alpaca + Ollama - Lokale KI-Werkzeuge (optional)
 
 **System-Pakete** (via apt):
 - Python 3 + IDLE + pip
@@ -248,6 +250,19 @@ sudo setupcon
 sudo systemd-cryptenroll --tpm2-pcrs=secure-boot-policy+shim-policy \
     --tpm2-device=auto --tpm2-pcrlock= --wipe-slot=tpm2 /dev/vda2
 ```
+
+**Wie nutze ich die lokale KI (Ollama)?**
+1. Starte "Alpaca" aus dem Anwendungsmenü
+2. Lade ein Modell herunter (z.B. `llama3.2` oder `gemma2:2b`)
+3. Beginne zu chatten!
+
+Für API-Zugriff (n8n, eigene Skripte): `http://localhost:11434`
+
+**Welche KI-Modelle werden empfohlen?**
+- `llama3.2` - Gute Balance (2 GB, empfohlen)
+- `gemma2:2b` - Klein und schnell (1.5 GB)
+- `mistral` - Hohe Textqualität (4 GB)
+- `codellama` - Für Programmierung (4 GB)
 
 ## Mitwirken
 

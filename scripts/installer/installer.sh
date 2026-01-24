@@ -108,6 +108,7 @@ INSTALL_STEPS=(
     "08_users:setup_users:Benutzer einrichten"
     "09_desktop:install_desktop:Desktop installieren"
     "10_education:install_education:Bildungspakete installieren"
+    "13_ai:install_ai:KI-Werkzeuge installieren"
     "11_security:setup_security:Sicherheit konfigurieren"
     "12_cleanup:run_cleanup:Aufräumen und fertigstellen"
 )

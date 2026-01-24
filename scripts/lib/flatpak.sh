@@ -58,6 +58,11 @@ FLATPAK_KATE="org.kde.kate|Kate|kde|Erweiterer Text-Editor"
 FLATPAK_ARK="org.kde.ark|Ark|kde|Archiv-Manager"
 FLATPAK_KCALC="org.kde.kcalc|KCalc|kde|Taschenrechner"
 
+# KI / Künstliche Intelligenz
+FLATPAK_ALPACA="com.jeffser.Alpaca|Alpaca|ki|KI-Chat-Oberfläche für Ollama"
+FLATPAK_ALPACA_OLLAMA="com.jeffser.Alpaca.Plugins.Ollama|Ollama Plugin|ki|Lokale KI-Engine"
+FLATPAK_ALPACA_AMD="com.jeffser.Alpaca.Plugins.AMD|AMD ROCm Plugin|ki|GPU-Beschleunigung für AMD"
+
 # ============================================================================
 # HILFSFUNKTIONEN
 # ============================================================================
@@ -333,6 +338,35 @@ install_all_recommended_flatpaks() {
     create_flatpak_firstboot_script "$target" "${flatpak_ids[@]}"
 
     success "Flatpak First-Boot für ${#flatpak_ids[@]} Anwendungen konfiguriert"
+}
+
+# ============================================================================
+# KI-FLATPAKS (Convenience-Funktion)
+# ============================================================================
+
+# Installiert KI-Werkzeuge (Alpaca + Ollama)
+# Parameter: $1 = target (Mount-Punkt)
+#            $2 = "amd" für AMD GPU-Unterstützung (optional)
+install_ai_flatpaks() {
+    local target="$1"
+    local gpu_support="${2:-}"
+
+    notify "Bereite Flatpak-Installation für KI-Werkzeuge vor..."
+
+    # Liste der KI-Flatpak-IDs
+    local flatpak_ids=(
+        "com.jeffser.Alpaca"                    # Alpaca GUI
+        "com.jeffser.Alpaca.Plugins.Ollama"     # Ollama Engine
+    )
+
+    # AMD GPU-Unterstützung hinzufügen
+    if [ "$gpu_support" == "amd" ]; then
+        flatpak_ids+=("com.jeffser.Alpaca.Plugins.AMD")
+    fi
+
+    create_flatpak_firstboot_script "$target" "${flatpak_ids[@]}"
+
+    success "KI-Flatpaks für First-Boot konfiguriert"
 }
 
 # ============================================================================
