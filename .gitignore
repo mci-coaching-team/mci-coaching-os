@@ -4,6 +4,17 @@
 *.so
 *.dylib
 
+# MCI Coaching OS Image builds
+build/*.img
+build/make_image_auto.sh
+
+# Environment files (may contain secrets)
+.env
+!.env.example
+
+# AI conversation logs
+CLAUDE.md
+
 # Go
 backend/opinionated-installer
 backend/mci-installer
